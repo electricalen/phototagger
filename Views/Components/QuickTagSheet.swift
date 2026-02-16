@@ -343,6 +343,7 @@ struct TagPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
     @State private var localSelection: Set<Int64> = []
+    @State private var showingCreateTag = false
     
     private var filteredTags: [Tag] {
         if searchText.isEmpty {
@@ -351,42 +352,89 @@ struct TagPickerSheet: View {
         return appState.tags.filter { $0.name.localizedStandardContains(searchText) }
     }
     
+    /// Whether the search text matches an existing tag name exactly
+    private var searchMatchesExactTag: Bool {
+        let trimmed = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        return appState.tags.contains { $0.name.lowercased() == trimmed }
+    }
+    
     var body: some View {
         NavigationStack {
             List {
-                ForEach(filteredTags) { tag in
-                    Button {
-                        toggleTag(tag)
-                    } label: {
-                        HStack {
-                            Circle()
-                                .fill(Color(hex: tag.colorHex))
-                                .frame(width: 12, height: 12)
-                            
-                            Text(tag.name)
-                            
-                            if let group = tag.groupName {
-                                Text("• \(group)")
-                                    .foregroundStyle(.secondary)
-                            }
-                            
-                            Spacer()
-                            
-                            if let tagId = tag.id, localSelection.contains(tagId) {
-                                Image(systemName: "checkmark.circle.fill")
+                // Quick create option when searching for a tag that doesn't exist
+                if !searchText.trimmingCharacters(in: .whitespaces).isEmpty && !searchMatchesExactTag {
+                    Section {
+                        Button {
+                            createTagFromSearch()
+                        } label: {
+                            HStack {
+                                Image(systemName: "plus.circle.fill")
                                     .foregroundStyle(.blue)
+                                
+                                Text("Create \"\(searchText.trimmingCharacters(in: .whitespaces))\"")
+                                    .foregroundStyle(.blue)
+                                
+                                Spacer()
                             }
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                }
+                
+                // Existing tags
+                Section(filteredTags.isEmpty && searchText.isEmpty ? "" : "Tags") {
+                    if filteredTags.isEmpty {
+                        if searchText.isEmpty {
+                            ContentUnavailableView(
+                                "No Tags",
+                                systemImage: "tag",
+                                description: Text("Tap + to create your first tag")
+                            )
+                        }
+                    } else {
+                        ForEach(filteredTags) { tag in
+                            Button {
+                                toggleTag(tag)
+                            } label: {
+                                HStack {
+                                    Circle()
+                                        .fill(Color(hex: tag.colorHex))
+                                        .frame(width: 12, height: 12)
+                                    
+                                    Text(tag.name)
+                                    
+                                    if let group = tag.groupName {
+                                        Text("• \(group)")
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    
+                                    Spacer()
+                                    
+                                    if let tagId = tag.id, localSelection.contains(tagId) {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(.blue)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
             }
-            .searchable(text: $searchText, prompt: "Search tags")
+            .searchable(text: $searchText, prompt: "Search or create tags")
             .navigationTitle("Select Tags")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+                
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingCreateTag = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
                 }
                 
                 ToolbarItem(placement: .confirmationAction) {
@@ -399,6 +447,14 @@ struct TagPickerSheet: View {
                         dismiss()
                     }
                 }
+            }
+            .sheet(isPresented: $showingCreateTag) {
+                CreateTagSheet(appState: appState, onTagCreated: { newTag in
+                    // Auto-select the newly created tag
+                    if let tagId = newTag.id {
+                        localSelection.insert(tagId)
+                    }
+                })
             }
             .onAppear {
                 localSelection = Set(selectedTags.compactMap { $0.id })
@@ -413,6 +469,26 @@ struct TagPickerSheet: View {
             localSelection.remove(tagId)
         } else {
             localSelection.insert(tagId)
+        }
+    }
+    
+    private func createTagFromSearch() {
+        let tagName = searchText.trimmingCharacters(in: .whitespaces)
+        guard !tagName.isEmpty else { return }
+        
+        Task {
+            if let newTag = try? await appState.createTag(
+                name: tagName,
+                groupName: nil,
+                colorHex: "#007AFF",
+                isPinned: false
+            ) {
+                // Auto-select the newly created tag
+                if let tagId = newTag.id {
+                    localSelection.insert(tagId)
+                }
+                searchText = ""
+            }
         }
     }
 }

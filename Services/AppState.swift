@@ -215,10 +215,12 @@ final class AppState {
     
     // MARK: - Tag Operations
     
-    func createTag(name: String, groupName: String? = nil, colorHex: String = "#007AFF", isPinned: Bool = false) async throws {
+    @discardableResult
+    func createTag(name: String, groupName: String? = nil, colorHex: String = "#007AFF", isPinned: Bool = false) async throws -> Tag {
         var tag = Tag(name: name, groupName: groupName, colorHex: colorHex, isPinned: isPinned)
         try database.saveTag(&tag)
         await refreshTags()
+        return tag
     }
     
     func updateTag(_ tag: Tag) async throws {

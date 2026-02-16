@@ -290,6 +290,7 @@ private struct StatCard: View {
 
 struct CreateTagSheet: View {
     @Bindable var appState: AppState
+    var onTagCreated: ((Tag) -> Void)?
     @Environment(\.dismiss) private var dismiss
     
     @State private var name = ""
@@ -355,12 +356,14 @@ struct CreateTagSheet: View {
     private func createTag() {
         Task {
             let group = groupName.trimmingCharacters(in: .whitespaces)
-            try? await appState.createTag(
+            if let newTag = try? await appState.createTag(
                 name: name.trimmingCharacters(in: .whitespaces),
                 groupName: group.isEmpty ? nil : group,
                 colorHex: selectedColor,
                 isPinned: isPinned
-            )
+            ) {
+                onTagCreated?(newTag)
+            }
             dismiss()
         }
     }
