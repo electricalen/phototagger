@@ -139,6 +139,9 @@ final class AppState {
     
     func loadInitialData() async {
         authorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if hasCompletedOnboarding && hasPhotoAccess {
+            photoLibrary.startObservingLibraryChanges()
+        }
         
         do {
             tags = try database.fetchAllTags()
@@ -223,9 +226,18 @@ final class AppState {
     
     // MARK: - Tag Operations
     
+    enum TagValidationError: Error {
+        case emptyName
+    }
+    
     @discardableResult
     func createTag(name: String, groupName: String? = nil, colorHex: String = "#007AFF", isPinned: Bool = false) async throws -> Tag {
-        var tag = Tag(name: name, groupName: groupName, colorHex: colorHex, isPinned: isPinned)
+        let sanitizedName = sanitizedTagName(name)
+        guard !sanitizedName.isEmpty else {
+            throw TagValidationError.emptyName
+        }
+        
+        var tag = Tag(name: sanitizedName, groupName: groupName, colorHex: colorHex, isPinned: isPinned)
         try database.saveTag(&tag)
         await refreshTags()
         return tag
@@ -233,8 +245,16 @@ final class AppState {
     
     func updateTag(_ tag: Tag) async throws {
         var mutableTag = tag
+        mutableTag.name = sanitizedTagName(tag.name)
+        guard !mutableTag.name.isEmpty else {
+            throw TagValidationError.emptyName
+        }
         try database.saveTag(&mutableTag)
         await refreshTags()
+    }
+
+    private func sanitizedTagName(_ name: String) -> String {
+        name.filter { !$0.isWhitespace }
     }
     
     func deleteTag(_ tag: Tag) async throws {

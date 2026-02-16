@@ -164,6 +164,9 @@ In Inbox Sprint, we realized there was a frustrating dead end: if you didn’t a
 #### 8. The "Top Tags Dropdown" Behavior (Feb 16, 2026)
 We noticed the Browse tab was showing **Top Tags** in two different places: the empty-state prompt and a lightweight hint list. That split attention and made the search area feel inconsistent. So we aligned it with the search behavior: when the search field is empty, the dropdown shows top tags; when you type, it shows matching tags. One place, one pattern, less visual noise.
 
+#### 9. The "No Spaces in Tag Names" Rule (Feb 16, 2026)
+We decided tags should be single, clean tokens (no spaces). The fix was two-layered: the UI gently strips spaces as you type and explains what's happening, while the app state also sanitizes names before saving. That way, even if a tag sneaks through a different entry point, it still lands in the database space-free.
+
 ### Bugs We Squashed
 
 #### The Disappearing Thumbnails
@@ -185,6 +188,11 @@ We noticed the Browse tab was showing **Top Tags** in two different places: the 
 **Problem**: Tapping "Get Started" on the permission page did nothing even though permissions were granted.
 **Cause**: `hasCompletedOnboarding` was a computed property backed by `UserDefaults`, so @Observable never saw a state change to refresh `ContentView`.
 **Fix**: Store onboarding state in observable properties with `didSet` syncing to `UserDefaults`, so the UI transitions immediately.
+
+#### The Premature Photo Permission Prompt (Feb 16, 2026)
+**Problem**: The app asked for photo access immediately on first launch, before onboarding reached the permission step.
+**Cause**: We registered as a `PHPhotoLibraryChangeObserver` during service initialization, which touched PhotoKit too early.
+**Fix**: Defer change observation until permission is granted (or until onboarding is complete for returning users).
 
 ### Potential Pitfalls
 

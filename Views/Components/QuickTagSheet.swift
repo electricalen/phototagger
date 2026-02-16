@@ -354,15 +354,19 @@ struct TagPickerSheet: View {
     
     /// Whether the search text matches an existing tag name exactly
     private var searchMatchesExactTag: Bool {
-        let trimmed = searchText.trimmingCharacters(in: .whitespaces).lowercased()
-        return appState.tags.contains { $0.name.lowercased() == trimmed }
+        let sanitized = sanitizedTagName(searchText).lowercased()
+        return appState.tags.contains { $0.name.lowercased() == sanitized }
+    }
+    
+    private var searchHasWhitespace: Bool {
+        searchText.contains { $0.isWhitespace }
     }
     
     var body: some View {
         NavigationStack {
             List {
                 // Quick create option when searching for a tag that doesn't exist
-                if !searchText.trimmingCharacters(in: .whitespaces).isEmpty && !searchMatchesExactTag {
+                if !sanitizedTagName(searchText).isEmpty && !searchMatchesExactTag {
                     Section {
                         Button {
                             createTagFromSearch()
@@ -371,13 +375,19 @@ struct TagPickerSheet: View {
                                 Image(systemName: "plus.circle.fill")
                                     .foregroundStyle(.blue)
                                 
-                                Text("Create \"\(searchText.trimmingCharacters(in: .whitespaces))\"")
+                                Text("Create \"\(sanitizedTagName(searchText))\"")
                                     .foregroundStyle(.blue)
                                 
                                 Spacer()
                             }
                         }
                         .buttonStyle(.plain)
+                        
+                        if searchHasWhitespace {
+                            Text("Spaces are removed from tag names.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 
@@ -473,7 +483,7 @@ struct TagPickerSheet: View {
     }
     
     private func createTagFromSearch() {
-        let tagName = searchText.trimmingCharacters(in: .whitespaces)
+        let tagName = sanitizedTagName(searchText)
         guard !tagName.isEmpty else { return }
         
         Task {
@@ -490,6 +500,10 @@ struct TagPickerSheet: View {
                 searchText = ""
             }
         }
+    }
+    
+    private func sanitizedTagName(_ name: String) -> String {
+        name.filter { !$0.isWhitespace }
     }
 }
 

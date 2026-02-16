@@ -297,6 +297,7 @@ struct CreateTagSheet: View {
     @State private var groupName = ""
     @State private var selectedColor = "#007AFF"
     @State private var isPinned = false
+    @State private var didStripWhitespace = false
     
     private let colors = [
         "#007AFF", "#34C759", "#FF9500", "#FF2D55",
@@ -308,7 +309,20 @@ struct CreateTagSheet: View {
             Form {
                 Section {
                     TextField("Tag name", text: $name)
+                        .onChange(of: name) { _, newValue in
+                            let sanitized = sanitizedTagName(newValue)
+                            if sanitized != newValue {
+                                name = sanitized
+                                didStripWhitespace = true
+                            }
+                        }
                     TextField("Group (optional)", text: $groupName)
+                    
+                    if didStripWhitespace {
+                        Text("Tags cannot include spaces. We'll remove them as you type.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 
                 Section("Color") {
@@ -347,7 +361,7 @@ struct CreateTagSheet: View {
                     Button("Create") {
                         createTag()
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(sanitizedTagName(name).isEmpty)
                 }
             }
         }
@@ -357,7 +371,7 @@ struct CreateTagSheet: View {
         Task {
             let group = groupName.trimmingCharacters(in: .whitespaces)
             if let newTag = try? await appState.createTag(
-                name: name.trimmingCharacters(in: .whitespaces),
+                name: sanitizedTagName(name),
                 groupName: group.isEmpty ? nil : group,
                 colorHex: selectedColor,
                 isPinned: isPinned
@@ -366,6 +380,10 @@ struct CreateTagSheet: View {
             }
             dismiss()
         }
+    }
+
+    private func sanitizedTagName(_ name: String) -> String {
+        name.filter { !$0.isWhitespace }
     }
 }
 
@@ -378,6 +396,7 @@ struct TagDetailSheet: View {
     
     @State private var assets: [IndexedAsset] = []
     @State private var isLoading = true
+    @State private var didStripWhitespace = false
     
     init(tag: Tag, appState: AppState) {
         self._tag = State(initialValue: tag)
@@ -391,10 +410,23 @@ struct TagDetailSheet: View {
                 Section {
                     HStack {
                         TextField("Name", text: $tag.name)
+                            .onChange(of: tag.name) { _, newValue in
+                                let sanitized = sanitizedTagName(newValue)
+                                if sanitized != newValue {
+                                    tag.name = sanitized
+                                    didStripWhitespace = true
+                                }
+                            }
                         
                         Circle()
                             .fill(Color(hex: tag.colorHex))
                             .frame(width: 24, height: 24)
+                    }
+                    
+                    if didStripWhitespace {
+                        Text("Tag names cannot include spaces.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                     
                     TextField("Group", text: Binding(
@@ -496,6 +528,10 @@ struct TagDetailSheet: View {
             try? await appState.deleteTag(tag)
             dismiss()
         }
+    }
+    
+    private func sanitizedTagName(_ name: String) -> String {
+        name.filter { !$0.isWhitespace }
     }
 }
 

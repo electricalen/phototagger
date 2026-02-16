@@ -32,15 +32,18 @@ final class PhotoLibraryService: NSObject, Sendable {
     
     /// Callback for when the library changes
     var onLibraryChange: (() -> Void)?
+
+    private var isObservingChanges = false
     
     override init() {
         super.init()
         updateAuthorizationStatus()
-        PHPhotoLibrary.shared().register(self)
     }
     
     deinit {
-        PHPhotoLibrary.shared().unregisterChangeObserver(self)
+        Task { @MainActor in
+            stopObservingLibraryChanges()
+        }
     }
     
     private func updateAuthorizationStatus() {
@@ -53,7 +56,22 @@ final class PhotoLibraryService: NSObject, Sendable {
     func requestAuthorization() async -> PHAuthorizationStatus {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         authorizationStatus = status
+        if hasAnyAccess {
+            startObservingLibraryChanges()
+        }
         return status
+    }
+
+    func startObservingLibraryChanges() {
+        guard !isObservingChanges else { return }
+        PHPhotoLibrary.shared().register(self)
+        isObservingChanges = true
+    }
+
+    func stopObservingLibraryChanges() {
+        guard isObservingChanges else { return }
+        PHPhotoLibrary.shared().unregisterChangeObserver(self)
+        isObservingChanges = false
     }
     
     /// Present the limited library picker to add more photos
