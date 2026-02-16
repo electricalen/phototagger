@@ -35,28 +35,7 @@ final class InboxSprintModel {
     }
 
     var quickTags: [Tag] {
-        var ordered: [Tag] = []
-        var seen = Set<Int64>()
-
-        func appendIfNeeded(_ tag: Tag) {
-            guard let tagId = tag.id, !seen.contains(tagId) else { return }
-            ordered.append(tag)
-            seen.insert(tagId)
-        }
-
-        for tag in appState.recentTags {
-            appendIfNeeded(tag)
-        }
-
-        for tag in appState.pinnedTags {
-            appendIfNeeded(tag)
-        }
-
-        for tag in appState.tags {
-            appendIfNeeded(tag)
-        }
-
-        return Array(ordered.prefix(8))
+        Array(appState.topTags.prefix(12))
     }
 
     func loadQueue() async {

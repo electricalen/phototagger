@@ -65,10 +65,16 @@ final class AppState {
     }
     
     // MARK: - Data State
-    
+
+    private struct TagUsage: Codable, Sendable {
+        let count: Int
+        let lastUsed: Date?
+    }
+
     var tags: [Tag] = []
     var pinnedTags: [Tag] = []
     var recentTags: [Tag] = []
+    private var tagUsageById: [Int64: TagUsage] = [:]
     var statistics: (totalAssets: Int, taggedAssets: Int, untaggedAssets: Int, totalTags: Int) = (0, 0, 0, 0)
     
     // MARK: - Selection State
@@ -137,6 +143,7 @@ final class AppState {
         do {
             tags = try database.fetchAllTags()
             pinnedTags = try database.fetchPinnedTags()
+            loadTagUsage()
             statistics = try database.fetchStatistics()
         } catch {
             print("Error loading initial data: \(error)")
@@ -147,6 +154,7 @@ final class AppState {
         do {
             tags = try database.fetchAllTags()
             pinnedTags = try database.fetchPinnedTags()
+            loadTagUsage()
         } catch {
             print("Error refreshing tags: \(error)")
         }
@@ -237,6 +245,7 @@ final class AppState {
     func assignTagsToSelectedAssets(_ tagIds: [Int64]) async throws {
         let assetIds = Array(selectedAssetIds)
         try database.assignTags(tagIds, toAssets: assetIds)
+        recordTagUsage(for: tagIds)
         await refreshStatistics()
     }
     
@@ -254,12 +263,62 @@ final class AppState {
     }
 
     func recordRecentTag(_ tag: Tag) {
+        recordTagUsage(tag)
+    }
+
+    func recordTagUsage(_ tag: Tag) {
         guard let tagId = tag.id else { return }
+        let now = Date()
+        updateUsageCache(tagId: tagId, date: now)
+        do {
+            try database.recordTagUsage(tagId: tagId, date: now)
+        } catch {
+            print("Error recording tag usage: \(error)")
+        }
+
         recentTags.removeAll { $0.id == tagId }
         recentTags.insert(tag, at: 0)
         if recentTags.count > 10 {
             recentTags = Array(recentTags.prefix(10))
         }
+    }
+
+    func recordTagUsage(for tagIds: [Int64]) {
+        let now = Date()
+        for tagId in tagIds {
+            updateUsageCache(tagId: tagId, date: now)
+        }
+        do {
+            try database.recordTagUsage(tagIds: tagIds, date: now)
+        } catch {
+            print("Error recording tag usage: \(error)")
+        }
+    }
+
+    var topTags: [Tag] {
+        let tagIdSet = Set(tags.compactMap { $0.id })
+        let scoredTags = tags.compactMap { tag -> (Tag, Int, Date?)? in
+            guard let tagId = tag.id, tagIdSet.contains(tagId) else { return nil }
+            let usage = tagUsageById[tagId]
+            return (tag, usage?.count ?? 0, usage?.lastUsed)
+        }
+
+        let sorted = scoredTags.sorted { lhs, rhs in
+            if lhs.0.isPinned != rhs.0.isPinned {
+                return lhs.0.isPinned && !rhs.0.isPinned
+            }
+            if lhs.1 != rhs.1 {
+                return lhs.1 > rhs.1
+            }
+            let lhsDate = lhs.2 ?? .distantPast
+            let rhsDate = rhs.2 ?? .distantPast
+            if lhsDate != rhsDate {
+                return lhsDate > rhsDate
+            }
+            return lhs.0.name.localizedStandardCompare(rhs.0.name) == .orderedAscending
+        }
+
+        return sorted.map { $0.0 }
     }
     
     // MARK: - Selection
@@ -305,6 +364,28 @@ final class AppState {
         selectedTagFilters.removeAll()
         selectedTypeFilters.removeAll()
         searchDateRange = nil
+    }
+}
+
+// MARK: - Tag Usage
+
+private extension AppState {
+    func loadTagUsage() {
+        do {
+            let records = try database.fetchTagUsageByTagId()
+            let tagIds = Set(tags.compactMap(\.id))
+            let filtered = records.filter { tagIds.contains($0.key) }
+            tagUsageById = filtered.mapValues { record in
+                TagUsage(count: record.usageCount, lastUsed: record.lastUsed)
+            }
+        } catch {
+            print("Error loading tag usage: \(error)")
+        }
+    }
+
+    func updateUsageCache(tagId: Int64, date: Date) {
+        let previousUsage = tagUsageById[tagId] ?? TagUsage(count: 0, lastUsed: nil)
+        tagUsageById[tagId] = TagUsage(count: previousUsage.count + 1, lastUsed: date)
     }
 }
 

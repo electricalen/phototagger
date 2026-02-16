@@ -148,6 +148,16 @@ We wanted inbox cleanup to feel like a tiny game. So we introduced **Inbox Sprin
 
 The secret sauce was a new concept we call **Outtakes** — photos you’re explicitly choosing not to tag. They get pulled out of the inbox queue so you can keep sprinting without guilt or clutter. Think of it like telling the bouncer, “Not tonight.”
 
+#### 5. The "Top Tags" Memory Trick (Feb 16, 2026)
+We noticed that quick tagging was only fast if the right tags were visible. So we taught the app to remember which tags are actually used, not just which ones exist. Every tag tap now bumps a usage counter and refreshes its “last used” timestamp, both stored in `UserDefaults` like a tiny scorecard.
+
+That gives us a **Top Tags** list that feels personal: it blends what you use most with what you used most recently, then shows those tags front-and-center in Inbox Sprint and as hints in Browse. It’s like the app is quietly learning your habits without any extra setup.
+
+#### 6. The "Memory That Survives Reinstalls" Upgrade (Feb 16, 2026)
+We later moved tag usage tracking into the database. The reason: `UserDefaults` is convenient, but it’s also fragile if the app is restored or synced across installs. By putting usage counts into SQLite (via GRDB), the app can treat tag usage like real data instead of a preference.
+
+The result is the same friendly **Top Tags** experience, but with sturdier roots — more like a library record than a sticky note.
+
 ### Bugs We Squashed
 
 #### The Disappearing Thumbnails

@@ -31,6 +31,7 @@
 		878AD72C2F439250007B1C90 /* Outtake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD72B2F439250007B1C90 /* Outtake.swift */; };
 		878AD72E2F4393E3007B1C90 /* InboxSprintModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD72D2F4393E3007B1C90 /* InboxSprintModel.swift */; };
 		878AD7302F43940C007B1C90 /* InboxSprintView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD72F2F43940C007B1C90 /* InboxSprintView.swift */; };
+		878AD7322F439758007B1C90 /* TagUsageRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7312F439758007B1C90 /* TagUsageRecord.swift */; };
 		8794CBA02F43856500FB78D7 /* CLAUDE.md in Resources */ = {isa = PBXBuildFile; fileRef = 8794CB9F2F43856500FB78D7 /* CLAUDE.md */; };
 		8794CBA22F43859B00FB78D7 /* Journal.md in Resources */ = {isa = PBXBuildFile; fileRef = 8794CBA12F43859B00FB78D7 /* Journal.md */; };
 		8794CBA52F4386A300FB78D7 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 8794CBA42F4386A300FB78D7 /* GRDB */; };
@@ -47,6 +48,7 @@
 		878AD72B2F439250007B1C90 /* Outtake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outtake.swift; sourceTree = "<group>"; };
 		878AD72D2F4393E3007B1C90 /* InboxSprintModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxSprintModel.swift; sourceTree = "<group>"; };
 		878AD72F2F43940C007B1C90 /* InboxSprintView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxSprintView.swift; sourceTree = "<group>"; };
+		878AD7312F439758007B1C90 /* TagUsageRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagUsageRecord.swift; sourceTree = "<group>"; };
 		8794CB8C2F4382B100FB78D7 /* AssetType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetType.swift; sourceTree = "<group>"; };
 		8794CB8D2F4382B100FB78D7 /* Tag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tag.swift; sourceTree = "<group>"; };
 		8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexedAsset.swift; sourceTree = "<group>"; };
@@ -116,6 +118,7 @@
 				8794CB902F4382B300FB78D7 /* SmartRule.swift */,
 				8794CB912F4382B300FB78D7 /* SavedSearch.swift */,
 				878AD72B2F439250007B1C90 /* Outtake.swift */,
+				878AD7312F439758007B1C90 /* TagUsageRecord.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -325,6 +328,7 @@
 				878AD72A2F438FA5007B1C90 /* BrowseView.swift in Sources */,
 				878AD71C2F438990007B1C90 /* LibraryView.swift in Sources */,
 				878AD71D2F438990007B1C90 /* PhotoDetailView.swift in Sources */,
+				878AD7322F439758007B1C90 /* TagUsageRecord.swift in Sources */,
 				878AD71E2F438990007B1C90 /* TagsView.swift in Sources */,
 				878AD71F2F438990007B1C90 /* CleanupView.swift in Sources */,
 				878AD7202F438990007B1C90 /* CaptureView.swift in Sources */,

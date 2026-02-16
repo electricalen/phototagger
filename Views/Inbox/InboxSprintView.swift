@@ -145,7 +145,7 @@ private struct InboxSprintImageCard: View {
                 )
             }
         }
-        .containerRelativeFrame(.vertical, count: 5, span: 3, spacing: 0)
+        .containerRelativeFrame(.vertical, count: 5, span: 2, spacing: 0)
         .frame(maxWidth: .infinity)
     }
 }

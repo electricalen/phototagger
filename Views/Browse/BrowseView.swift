@@ -33,6 +33,10 @@ struct BrowseView: View {
                 // Tag search input
                 tagSearchBar
                 
+                if searchText.isEmpty && selectedTags.isEmpty && !appState.topTags.isEmpty {
+                    topTagHints
+                }
+
                 // Selected tags chips
                 if !selectedTags.isEmpty {
                     selectedTagsBar
@@ -321,14 +325,14 @@ struct BrowseView: View {
             }
             
             // Quick access to pinned tags
-            if !appState.pinnedTags.isEmpty {
+            if !appState.topTags.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Quick Tags")
+                    Text("Top Tags")
                         .font(.headline)
                         .foregroundStyle(.secondary)
                     
                     FlowLayout(spacing: 8) {
-                        ForEach(appState.pinnedTags) { tag in
+                        ForEach(appState.topTags.prefix(10)) { tag in
                             Button {
                                 addTag(tag)
                             } label: {
@@ -368,6 +372,44 @@ struct BrowseView: View {
             .padding(.top, 8)
         }
         .padding()
+    }
+
+    private var topTagHints: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Top Tags")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            FlowLayout(spacing: 8) {
+                ForEach(appState.topTags.prefix(8)) { tag in
+                    Button {
+                        addTag(tag)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(Color(hex: tag.colorHex))
+                                .frame(width: 8, height: 8)
+                            
+                            Text(tag.name)
+                                .font(.subheadline)
+                            
+                            if tag.isPinned {
+                                Image(systemName: "star.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.yellow)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color(.tertiarySystemFill))
+                        .clipShape(.capsule)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
     }
     
     private var noResultsView: some View {

@@ -119,6 +119,20 @@ final class AppDatabase: Sendable {
             try db.create(index: "idx_outtakes_assetId", on: "outtakes", columns: ["assetId"])
         }
 
+        // v3: Tag usage tracking
+        migrator.registerMigration("v3") { db in
+            try db.create(table: "tag_usage") { t in
+                t.column("tagId", .integer).notNull()
+                    .references("tags", onDelete: .cascade)
+                t.column("usageCount", .integer).notNull().defaults(to: 0)
+                t.column("lastUsed", .datetime)
+                t.primaryKey(["tagId"])
+            }
+
+            try db.create(index: "idx_tag_usage_tagId", on: "tag_usage", columns: ["tagId"])
+            try db.create(index: "idx_tag_usage_count", on: "tag_usage", columns: ["usageCount"])
+        }
+
         return migrator
     }
 }
@@ -182,6 +196,53 @@ extension AppDatabase {
             try Tag
                 .joining(required: Tag.assetTags.filter(AssetTag.Columns.assetId == assetId))
                 .fetchAll(db)
+        }
+    }
+}
+
+// MARK: - Tag Usage
+
+extension AppDatabase {
+    /// Fetches all tag usage records keyed by tag ID
+    func fetchTagUsageByTagId() throws -> [Int64: TagUsageRecord] {
+        try dbWriter.read { db in
+            let records = try TagUsageRecord.fetchAll(db)
+            return Dictionary(uniqueKeysWithValues: records.map { ($0.tagId, $0) })
+        }
+    }
+
+    /// Records tag usage by incrementing count and updating last used date
+    func recordTagUsage(tagId: Int64, date: Date = Date()) throws {
+        try dbWriter.write { db in
+            try db.execute(
+                sql: """
+                INSERT INTO tag_usage (tagId, usageCount, lastUsed)
+                VALUES (?, 1, ?)
+                ON CONFLICT(tagId) DO UPDATE SET
+                    usageCount = usageCount + 1,
+                    lastUsed = excluded.lastUsed
+                """,
+                arguments: [tagId, date]
+            )
+        }
+    }
+
+    /// Records usage for multiple tags
+    func recordTagUsage(tagIds: [Int64], date: Date = Date()) throws {
+        guard !tagIds.isEmpty else { return }
+        try dbWriter.write { db in
+            for tagId in tagIds {
+                try db.execute(
+                    sql: """
+                    INSERT INTO tag_usage (tagId, usageCount, lastUsed)
+                    VALUES (?, 1, ?)
+                    ON CONFLICT(tagId) DO UPDATE SET
+                        usageCount = usageCount + 1,
+                        lastUsed = excluded.lastUsed
+                    """,
+                    arguments: [tagId, date]
+                )
+            }
         }
     }
 }
