@@ -1,0 +1,236 @@
+# Phototagger Engineering Journal
+
+## The Big Picture
+
+Imagine you have 10,000 photos on your iPhone. You know that somewhere in there is a receipt from that restaurant you loved, photos from your kid's birthday party, and screenshots of important information. But finding them? That's where things get frustrating.
+
+**Phototagger is your personal photo librarian.** It sits alongside Apple's Photos app and adds what Apple never gave us: custom tags. Tag a photo as "receipt" or "kids" or "work-travel" and find it instantly, even years later.
+
+The magic trick? Since Apple doesn't let apps write custom metadata to photos, we maintain our own database that maps your tags to Apple's photo identifiers. It's like keeping a card catalog for a library that doesn't have one.
+
+---
+
+## Architecture Deep Dive
+
+### The Restaurant Kitchen Analogy
+
+Think of Phototagger like a restaurant kitchen:
+
+- **The Dining Room (Views)**: What customers see. Pretty SwiftUI views that display photos and let users interact.
+- **The Kitchen (Services)**: Where the real work happens. `AppState` is the head chef coordinating everything. `PhotoLibraryService` is the sous chef who knows where all the ingredients (photos) are.
+- **The Pantry (Database)**: Where we store our recipes. GRDB holds all our tags, asset records, and relationships.
+- **The Delivery Dock (PhotoKit)**: Our connection to the outside world - Apple's photo library.
+
+```
+┌─────────────────────────────────────────────────┐
+│                    Views                         │
+│   (Library, Tags, Cleanup, Capture tabs)        │
+└─────────────────────────────────────────────────┘
+                      │
+                      ▼
+┌─────────────────────────────────────────────────┐
+│                  AppState                        │
+│   (@Observable, @MainActor, single source)      │
+└─────────────────────────────────────────────────┘
+         │                    │
+         ▼                    ▼
+┌─────────────────┐  ┌─────────────────┐
+│  GRDB Database  │  │  PhotoKit API   │
+│  (Our data)     │  │  (Apple's data) │
+└─────────────────┘  └─────────────────┘
+```
+
+### Why GRDB Instead of Core Data?
+
+We chose GRDB over Core Data for a few key reasons:
+
+1. **Speed**: Tagging operations need to be instant. GRDB's direct SQLite access is blazingly fast.
+2. **Simplicity**: No managed object contexts, no fetch request controllers. Just Swift structs and SQL.
+3. **Control**: We can write custom SQL when needed (like finding duplicates by hash).
+4. **Codable Support**: Our models are just `Codable` structs - easy to understand and debug.
+
+---
+
+## The Codebase Map
+
+### Where Things Live
+
+```
+Phototagger/
+├── Models/                 # "What" - Data structures
+│   ├── AssetType.swift     # Categories (screenshot, receipt, etc.)
+│   ├── Tag.swift           # User-created tags
+│   ├── IndexedAsset.swift  # Photo metadata we track
+│   ├── AssetTag.swift      # Many-to-many junction table
+│   ├── SmartRule.swift     # Auto-tagging rules
+│   └── SavedSearch.swift   # Smart collections
+│
+├── Database/               # "Storage" - Persistence layer
+│   └── AppDatabase.swift   # All GRDB operations
+│
+├── Services/               # "How" - Business logic
+│   ├── AppState.swift      # Central state management
+│   ├── PhotoLibraryService.swift  # PhotoKit wrapper
+│   └── IndexingService.swift      # Syncs photos to our DB
+│
+└── Views/                  # "Show" - User interface
+    ├── Components/         # Reusable pieces (TagChip, FlowLayout)
+    ├── Library/            # Photo grid and details
+    ├── Tags/               # Tag management
+    ├── Cleanup/            # Duplicates, screenshots, etc.
+    ├── Capture/            # Camera + immediate tagging
+    └── Onboarding/         # First-run experience
+```
+
+### Navigation Flow
+
+```
+App Launch
+    │
+    ├── First time? → Onboarding → Permission → Main App
+    │
+    └── Returning user → Main App
+                           │
+                           ├── Library Tab (default)
+                           ├── Tags Tab
+                           ├── Cleanup Tab
+                           └── Capture Tab
+```
+
+---
+
+## Tech Stack & Why
+
+### Swift & SwiftUI (The Foundation)
+- **Why**: Native performance, direct system access, modern declarative UI
+- **Pattern**: Using `@Observable` (iOS 17+) instead of older `ObservableObject`
+
+### GRDB (The Database)
+- **Why**: Fast SQLite wrapper, type-safe, great async support
+- **Trade-off**: Learning curve for SQL vs. Core Data's abstraction
+
+### PhotoKit (The Bridge)
+- **Why**: It's the only way to access the user's photo library
+- **Challenge**: Limited access mode adds complexity
+
+### AVFoundation (The Camera)
+- **Why**: Full control over capture pipeline for immediate tagging
+
+---
+
+## The Journey
+
+### The "Aha!" Moments
+
+#### 1. The Environment Key Gotcha
+When setting up `@Observable`, we initially forgot that environment values need to be writable. The fix:
+```swift
+extension EnvironmentValues {
+    var appState: AppState? {
+        get { self[AppStateKey.self] }
+        set { self[AppStateKey.self] = newValue }  // Need setter!
+    }
+}
+```
+
+#### 2. PHAsset Local Identifiers Are Stable (Mostly)
+Apple's `localIdentifier` is your friend. It survives app restarts, iCloud sync, even device restores. Store it, trust it, use it to reconnect your tags to photos.
+
+#### 3. Batch Operations Are Everything
+Indexing 10,000 photos one-by-one would take forever. Processing in batches of 200 with a single database transaction? Fast and efficient.
+
+### Bugs We Squashed
+
+#### The Disappearing Thumbnails
+**Problem**: Thumbnails would sometimes fail to load.
+**Cause**: We weren't waiting for the non-degraded image in `requestImage`.
+**Fix**: Check `PHImageResultIsDegradedKey` and only use the final image.
+
+#### The Selection State Mystery
+**Problem**: Selection mode wasn't persisting correctly.
+**Cause**: Using a Set of optional IDs caused comparison issues.
+**Fix**: Always unwrap IDs before adding to the selection set.
+
+#### The Build-Stopper Trio (Feb 16, 2026)
+**Problem**: The build died on PhotoKit access, asset resource lookups, and a GRDB type reference.
+**Cause**: We were calling the limited library picker without PhotosUI imported, relying on an ambiguous static method, and trying to use GRDB TableRecord helpers from a Sendable closure.
+**Fix**: Import PhotosUI, call `PHAssetResource.assetResources(for:)` directly, convert PhotoKit UInt values to Int, and move the "missing hash" query into `AppDatabase` so the GRDB work stays in a sync read.
+
+#### The "Get Started" Button That Did Nothing (Feb 16, 2026)
+**Problem**: Tapping "Get Started" on the permission page did nothing even though permissions were granted.
+**Cause**: `hasCompletedOnboarding` was a computed property backed by `UserDefaults`, so @Observable never saw a state change to refresh `ContentView`.
+**Fix**: Store onboarding state in observable properties with `didSet` syncing to `UserDefaults`, so the UI transitions immediately.
+
+### Potential Pitfalls
+
+1. **Don't fetch assets in `body`**: Always use `.task` or `onAppear`. Fetching in `body` causes infinite loops.
+
+2. **Watch out for retain cycles**: Services holding references to views can cause memory leaks. Use `[weak self]` in closures.
+
+3. **Limited access means limited features**: Always have a fallback for when the user grants limited photo access.
+
+---
+
+## Engineer's Wisdom
+
+### What Good Engineers Do Here
+
+1. **Separation of Concerns**: Notice how `PhotoLibraryService` doesn't know about tags? It just fetches photos. `AppState` coordinates everything.
+
+2. **Type Safety**: `AssetType` is an enum, not a string. Can't typo "screenshto" into existence.
+
+3. **Defensive Programming**: Every database operation is wrapped in try/catch. Photo library access always checks authorization first.
+
+4. **Progressive Enhancement**: The app works with limited photo access. It works better with full access. It never crashes due to missing permissions.
+
+### Patterns to Steal
+
+**The FlowLayout**: A custom SwiftUI `Layout` that wraps tags naturally. Copy this whenever you need tag-cloud-style layouts.
+
+**The Database Migration Pattern**: Version your schema changes. GRDB's migrator runs them in order, safely.
+
+**The Service-Based Architecture**: Services don't know about UI. UI doesn't know about databases. `AppState` is the translator.
+
+---
+
+## If I Were Starting Over...
+
+### What We'd Do Differently
+
+1. **Start with SwiftData**: If targeting iOS 17+, SwiftData might be simpler than GRDB for most use cases. But GRDB's raw performance for tag queries is hard to beat.
+
+2. **Add Combine for Observation**: While we use async/await throughout, Combine's `@Published` properties would make some real-time updates smoother.
+
+3. **Design Offline-First**: The app assumes online access for iCloud photos. A true offline-first approach would cache more aggressively.
+
+4. **Test Database Migrations Early**: Write migration tests from day one. Database migrations are scary in production.
+
+### Features We'd Prioritize
+
+1. **Widget Support**: Showing recent tagged photos on the home screen would increase engagement.
+2. **Shortcuts Integration**: "Tag last photo as receipt" would be killer for power users.
+3. **Export/Import Tags**: Users want to back up their tagging work.
+
+---
+
+## Quick Reference
+
+### Key Classes
+- `AppState`: The god object. Knows everything, coordinates everything.
+- `AppDatabase`: Your CRUD friend. Create, Read, Update, Delete tags and assets.
+- `IndexingService`: Keeps our database in sync with the photo library.
+
+### Key Patterns
+- `@MainActor`: Thread safety for UI updates
+- `@Observable`: Modern observation without Combine
+- `@Bindable`: Two-way bindings with @Observable
+
+### Key APIs
+- `PHPhotoLibrary.requestAuthorization(for:)`: Get photo access
+- `PHAsset.fetchAssets(with:)`: Query photos
+- `PHImageManager.requestImage(for:)`: Load thumbnails
+
+---
+
+*Last updated: February 2026*
+*Written by Claude + Human collaboration*

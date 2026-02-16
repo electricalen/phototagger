@@ -7,6 +7,28 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		878AD7122F438990007B1C90 /* AssetType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8C2F4382B100FB78D7 /* AssetType.swift */; };
+		878AD7132F438990007B1C90 /* Tag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8D2F4382B100FB78D7 /* Tag.swift */; };
+		878AD7142F438990007B1C90 /* IndexedAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */; };
+		878AD7152F438990007B1C90 /* AssetTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8F2F4382B200FB78D7 /* AssetTag.swift */; };
+		878AD7162F438990007B1C90 /* SmartRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB902F4382B300FB78D7 /* SmartRule.swift */; };
+		878AD7172F438990007B1C90 /* SavedSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB912F4382B300FB78D7 /* SavedSearch.swift */; };
+		878AD7182F438990007B1C90 /* AppDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB922F4382E400FB78D7 /* AppDatabase.swift */; };
+		878AD7192F438990007B1C90 /* PhotoLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB932F43830C00FB78D7 /* PhotoLibraryService.swift */; };
+		878AD71A2F438990007B1C90 /* IndexingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB942F43832A00FB78D7 /* IndexingService.swift */; };
+		878AD71B2F438990007B1C90 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB952F43835200FB78D7 /* AppState.swift */; };
+		878AD71C2F438990007B1C90 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB982F4383B600FB78D7 /* LibraryView.swift */; };
+		878AD71D2F438990007B1C90 /* PhotoDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB9A2F4383F200FB78D7 /* PhotoDetailView.swift */; };
+		878AD71E2F438990007B1C90 /* TagsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB9B2F43842300FB78D7 /* TagsView.swift */; };
+		878AD71F2F438990007B1C90 /* CleanupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB9D2F43849E00FB78D7 /* CleanupView.swift */; };
+		878AD7202F438990007B1C90 /* CaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB9E2F4384D800FB78D7 /* CaptureView.swift */; };
+		878AD7212F438990007B1C90 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB962F43837800FB78D7 /* OnboardingView.swift */; };
+		878AD7222F438990007B1C90 /* PhotoGridItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB992F4383C400FB78D7 /* PhotoGridItem.swift */; };
+		878AD7232F438990007B1C90 /* QuickTagSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB9C2F43845E00FB78D7 /* QuickTagSheet.swift */; };
+		878AD7242F438990007B1C90 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB972F43838000FB78D7 /* MainTabView.swift */; };
+		8794CBA02F43856500FB78D7 /* CLAUDE.md in Resources */ = {isa = PBXBuildFile; fileRef = 8794CB9F2F43856500FB78D7 /* CLAUDE.md */; };
+		8794CBA22F43859B00FB78D7 /* Journal.md in Resources */ = {isa = PBXBuildFile; fileRef = 8794CBA12F43859B00FB78D7 /* Journal.md */; };
+		8794CBA52F4386A300FB78D7 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 8794CBA42F4386A300FB78D7 /* GRDB */; };
 		87BCC8942F437FEF0065F91E /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87BCC8922F437FEF0065F91E /* ContentView.swift */; };
 		87BCC8952F437FEF0065F91E /* PhototaggerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87BCC8932F437FEF0065F91E /* PhototaggerApp.swift */; };
 		87BCC8962F437FEF0065F91E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8912F437FEF0065F91E /* Assets.xcassets */; };
@@ -15,6 +37,27 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		8794CB8C2F4382B100FB78D7 /* AssetType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetType.swift; sourceTree = "<group>"; };
+		8794CB8D2F4382B100FB78D7 /* Tag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tag.swift; sourceTree = "<group>"; };
+		8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexedAsset.swift; sourceTree = "<group>"; };
+		8794CB8F2F4382B200FB78D7 /* AssetTag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetTag.swift; sourceTree = "<group>"; };
+		8794CB902F4382B300FB78D7 /* SmartRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartRule.swift; sourceTree = "<group>"; };
+		8794CB912F4382B300FB78D7 /* SavedSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedSearch.swift; sourceTree = "<group>"; };
+		8794CB922F4382E400FB78D7 /* AppDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDatabase.swift; sourceTree = "<group>"; };
+		8794CB932F43830C00FB78D7 /* PhotoLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibraryService.swift; sourceTree = "<group>"; };
+		8794CB942F43832A00FB78D7 /* IndexingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexingService.swift; sourceTree = "<group>"; };
+		8794CB952F43835200FB78D7 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		8794CB962F43837800FB78D7 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		8794CB972F43838000FB78D7 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		8794CB982F4383B600FB78D7 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		8794CB992F4383C400FB78D7 /* PhotoGridItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoGridItem.swift; sourceTree = "<group>"; };
+		8794CB9A2F4383F200FB78D7 /* PhotoDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDetailView.swift; sourceTree = "<group>"; };
+		8794CB9B2F43842300FB78D7 /* TagsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagsView.swift; sourceTree = "<group>"; };
+		8794CB9C2F43845E00FB78D7 /* QuickTagSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickTagSheet.swift; sourceTree = "<group>"; };
+		8794CB9D2F43849E00FB78D7 /* CleanupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanupView.swift; sourceTree = "<group>"; };
+		8794CB9E2F4384D800FB78D7 /* CaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureView.swift; sourceTree = "<group>"; };
+		8794CB9F2F43856500FB78D7 /* CLAUDE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CLAUDE.md; sourceTree = "<group>"; };
+		8794CBA12F43859B00FB78D7 /* Journal.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Journal.md; sourceTree = "<group>"; };
 		87BCC8812F437F830065F91E /* Phototagger.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Phototagger.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		87BCC8912F437FEF0065F91E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		87BCC8922F437FEF0065F91E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -28,12 +71,108 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8794CBA52F4386A300FB78D7 /* GRDB in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		8794CB822F43828300FB78D7 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB8C2F4382B100FB78D7 /* AssetType.swift */,
+				8794CB8D2F4382B100FB78D7 /* Tag.swift */,
+				8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */,
+				8794CB8F2F4382B200FB78D7 /* AssetTag.swift */,
+				8794CB902F4382B300FB78D7 /* SmartRule.swift */,
+				8794CB912F4382B300FB78D7 /* SavedSearch.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		8794CB832F43828400FB78D7 /* Database */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB922F4382E400FB78D7 /* AppDatabase.swift */,
+			);
+			path = Database;
+			sourceTree = "<group>";
+		};
+		8794CB842F43828400FB78D7 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB932F43830C00FB78D7 /* PhotoLibraryService.swift */,
+				8794CB942F43832A00FB78D7 /* IndexingService.swift */,
+				8794CB952F43835200FB78D7 /* AppState.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		8794CB852F43828400FB78D7 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB862F43828500FB78D7 /* Library */,
+				8794CB872F43828500FB78D7 /* Tags */,
+				8794CB882F43828500FB78D7 /* Cleanup */,
+				8794CB892F43828700FB78D7 /* Capture */,
+				8794CB8A2F43828700FB78D7 /* Onboarding */,
+				8794CB8B2F43828700FB78D7 /* Components */,
+				8794CB972F43838000FB78D7 /* MainTabView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		8794CB862F43828500FB78D7 /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB982F4383B600FB78D7 /* LibraryView.swift */,
+				8794CB9A2F4383F200FB78D7 /* PhotoDetailView.swift */,
+			);
+			path = Library;
+			sourceTree = "<group>";
+		};
+		8794CB872F43828500FB78D7 /* Tags */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB9B2F43842300FB78D7 /* TagsView.swift */,
+			);
+			path = Tags;
+			sourceTree = "<group>";
+		};
+		8794CB882F43828500FB78D7 /* Cleanup */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB9D2F43849E00FB78D7 /* CleanupView.swift */,
+			);
+			path = Cleanup;
+			sourceTree = "<group>";
+		};
+		8794CB892F43828700FB78D7 /* Capture */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB9E2F4384D800FB78D7 /* CaptureView.swift */,
+			);
+			path = Capture;
+			sourceTree = "<group>";
+		};
+		8794CB8A2F43828700FB78D7 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB962F43837800FB78D7 /* OnboardingView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		8794CB8B2F43828700FB78D7 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				8794CB992F4383C400FB78D7 /* PhotoGridItem.swift */,
+				8794CB9C2F43845E00FB78D7 /* QuickTagSheet.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
 		87BCC8782F437F830065F91E = {
 			isa = PBXGroup;
 			children = (
@@ -43,6 +182,12 @@
 				87BCC8922F437FEF0065F91E /* ContentView.swift */,
 				87BCC8932F437FEF0065F91E /* PhototaggerApp.swift */,
 				87BCC8992F43809C0065F91E /* .gitignore */,
+				8794CB822F43828300FB78D7 /* Models */,
+				8794CB832F43828400FB78D7 /* Database */,
+				8794CB842F43828400FB78D7 /* Services */,
+				8794CB852F43828400FB78D7 /* Views */,
+				8794CB9F2F43856500FB78D7 /* CLAUDE.md */,
+				8794CBA12F43859B00FB78D7 /* Journal.md */,
 			);
 			sourceTree = "<group>";
 		};
@@ -71,6 +216,8 @@
 			);
 			name = Phototagger;
 			packageProductDependencies = (
+				8794CBA42F4386A300FB78D7 /* GRDB */,
+				8794CBA62F4386A300FB78D7 /* GRDB-dynamic */,
 			);
 			productName = Phototagger;
 			productReference = 87BCC8812F437F830065F91E /* Phototagger.app */;
@@ -100,6 +247,9 @@
 			);
 			mainGroup = 87BCC8782F437F830065F91E;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 87BCC8822F437F830065F91E /* Products */;
 			projectDirPath = "";
@@ -116,7 +266,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				87BCC8982F4380090065F91E /* Agents.md in Resources */,
+				8794CBA22F43859B00FB78D7 /* Journal.md in Resources */,
 				87BCC89A2F43809C0065F91E /* .gitignore in Resources */,
+				8794CBA02F43856500FB78D7 /* CLAUDE.md in Resources */,
 				87BCC8962F437FEF0065F91E /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -128,6 +280,25 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				878AD7122F438990007B1C90 /* AssetType.swift in Sources */,
+				878AD7132F438990007B1C90 /* Tag.swift in Sources */,
+				878AD7142F438990007B1C90 /* IndexedAsset.swift in Sources */,
+				878AD7152F438990007B1C90 /* AssetTag.swift in Sources */,
+				878AD7162F438990007B1C90 /* SmartRule.swift in Sources */,
+				878AD7172F438990007B1C90 /* SavedSearch.swift in Sources */,
+				878AD7182F438990007B1C90 /* AppDatabase.swift in Sources */,
+				878AD7192F438990007B1C90 /* PhotoLibraryService.swift in Sources */,
+				878AD71A2F438990007B1C90 /* IndexingService.swift in Sources */,
+				878AD71B2F438990007B1C90 /* AppState.swift in Sources */,
+				878AD71C2F438990007B1C90 /* LibraryView.swift in Sources */,
+				878AD71D2F438990007B1C90 /* PhotoDetailView.swift in Sources */,
+				878AD71E2F438990007B1C90 /* TagsView.swift in Sources */,
+				878AD71F2F438990007B1C90 /* CleanupView.swift in Sources */,
+				878AD7202F438990007B1C90 /* CaptureView.swift in Sources */,
+				878AD7212F438990007B1C90 /* OnboardingView.swift in Sources */,
+				878AD7222F438990007B1C90 /* PhotoGridItem.swift in Sources */,
+				878AD7232F438990007B1C90 /* QuickTagSheet.swift in Sources */,
+				878AD7242F438990007B1C90 /* MainTabView.swift in Sources */,
 				87BCC8942F437FEF0065F91E /* ContentView.swift in Sources */,
 				87BCC8952F437FEF0065F91E /* PhototaggerApp.swift in Sources */,
 			);
@@ -264,6 +435,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Phototagger uses the camera to capture photos that you can immediately tag.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Phototagger needs access to your photos to help you organize and tag them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -295,6 +468,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Phototagger uses the camera to capture photos that you can immediately tag.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Phototagger needs access to your photos to help you organize and tag them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -339,6 +514,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/groue/GRDB.swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 6.29.3;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8794CBA42F4386A300FB78D7 /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */;
+			productName = GRDB;
+		};
+		8794CBA62F4386A300FB78D7 /* GRDB-dynamic */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */;
+			productName = "GRDB-dynamic";
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 87BCC8792F437F830065F91E /* Project object */;
 }

@@ -1,0 +1,481 @@
+//
+//  AppDatabase.swift
+//  Phototagger
+//
+//  Created by dsawyer on 2/16/26.
+//
+
+import Foundation
+import GRDB
+
+/// The application's database manager
+/// Handles all database operations with GRDB for high performance tagging
+final class AppDatabase: Sendable {
+    
+    /// The database connection
+    private let dbWriter: any DatabaseWriter
+    
+    /// Creates an AppDatabase and initializes the schema
+    init(_ dbWriter: any DatabaseWriter) throws {
+        self.dbWriter = dbWriter
+        try migrator.migrate(dbWriter)
+    }
+    
+    /// The DatabaseMigrator that defines the database schema
+    private var migrator: DatabaseMigrator {
+        var migrator = DatabaseMigrator()
+        
+        #if DEBUG
+        // Speed up development by nuking the database when migrations change
+        migrator.eraseDatabaseOnSchemaChange = true
+        #endif
+        
+        // v1: Initial schema
+        migrator.registerMigration("v1") { db in
+            // Tags table
+            try db.create(table: "tags") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("name", .text).notNull().unique()
+                t.column("groupName", .text)
+                t.column("colorHex", .text).notNull().defaults(to: "#007AFF")
+                t.column("isPinned", .boolean).notNull().defaults(to: false)
+                t.column("createdAt", .datetime).notNull()
+                t.column("sortOrder", .integer).notNull().defaults(to: 0)
+            }
+            
+            // Indexed assets table
+            try db.create(table: "indexed_assets") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("localIdentifier", .text).notNull().unique()
+                t.column("creationDate", .datetime)
+                t.column("modificationDate", .datetime)
+                t.column("mediaType", .integer).notNull().defaults(to: 1)
+                t.column("mediaSubtypes", .integer).notNull().defaults(to: 0)
+                t.column("pixelWidth", .integer).notNull().defaults(to: 0)
+                t.column("pixelHeight", .integer).notNull().defaults(to: 0)
+                t.column("duration", .double).notNull().defaults(to: 0)
+                t.column("assetType", .text).notNull().defaults(to: "general")
+                t.column("fileSize", .integer)
+                t.column("perceptualHash", .text)
+                t.column("indexedAt", .datetime).notNull()
+                t.column("needsReindex", .boolean).notNull().defaults(to: false)
+            }
+            
+            // Asset-Tag join table
+            try db.create(table: "asset_tags") { t in
+                t.column("assetId", .integer).notNull()
+                    .references("indexed_assets", onDelete: .cascade)
+                t.column("tagId", .integer).notNull()
+                    .references("tags", onDelete: .cascade)
+                t.column("assignedAt", .datetime).notNull()
+                t.primaryKey(["assetId", "tagId"])
+            }
+            
+            // Smart rules table
+            try db.create(table: "smart_rules") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("name", .text).notNull()
+                t.column("isEnabled", .boolean).notNull().defaults(to: true)
+                t.column("conditionType", .text).notNull()
+                t.column("conditionValue", .text).notNull().defaults(to: "")
+                t.column("assignedTagIds", .blob).notNull() // JSON encoded
+                t.column("assignedAssetType", .text)
+                t.column("createdAt", .datetime).notNull()
+            }
+            
+            // Saved searches table
+            try db.create(table: "saved_searches") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("name", .text).notNull()
+                t.column("tagIds", .blob).notNull() // JSON encoded
+                t.column("assetTypes", .blob).notNull() // JSON encoded
+                t.column("searchOperator", .text).notNull().defaults(to: "AND")
+                t.column("dateRangeStart", .datetime)
+                t.column("dateRangeEnd", .datetime)
+                t.column("includeVideos", .boolean).notNull().defaults(to: true)
+                t.column("includePhotos", .boolean).notNull().defaults(to: true)
+                t.column("createdAt", .datetime).notNull()
+            }
+            
+            // Performance indexes
+            try db.create(index: "idx_assets_localIdentifier", on: "indexed_assets", columns: ["localIdentifier"])
+            try db.create(index: "idx_assets_creationDate", on: "indexed_assets", columns: ["creationDate"])
+            try db.create(index: "idx_assets_assetType", on: "indexed_assets", columns: ["assetType"])
+            try db.create(index: "idx_assets_perceptualHash", on: "indexed_assets", columns: ["perceptualHash"])
+            try db.create(index: "idx_tags_name", on: "tags", columns: ["name"])
+            try db.create(index: "idx_tags_isPinned", on: "tags", columns: ["isPinned"])
+            try db.create(index: "idx_asset_tags_tagId", on: "asset_tags", columns: ["tagId"])
+        }
+        
+        return migrator
+    }
+}
+
+// MARK: - Database Access
+
+extension AppDatabase {
+    /// Provides a read-only database access
+    var reader: any DatabaseReader {
+        dbWriter
+    }
+    
+    /// Provides a read-write database access
+    var writer: any DatabaseWriter {
+        dbWriter
+    }
+}
+
+// MARK: - Tag Operations
+
+extension AppDatabase {
+    
+    /// Fetches all tags ordered by pinned status and name
+    func fetchAllTags() throws -> [Tag] {
+        try dbWriter.read { db in
+            try Tag
+                .order(Tag.Columns.isPinned.desc, Tag.Columns.sortOrder, Tag.Columns.name)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Fetches only pinned tags
+    func fetchPinnedTags() throws -> [Tag] {
+        try dbWriter.read { db in
+            try Tag
+                .filter(Tag.Columns.isPinned == true)
+                .order(Tag.Columns.sortOrder, Tag.Columns.name)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Saves a tag (insert or update)
+    @discardableResult
+    func saveTag(_ tag: inout Tag) throws -> Tag {
+        try dbWriter.write { db in
+            try tag.save(db)
+        }
+        return tag
+    }
+    
+    /// Deletes a tag
+    func deleteTag(_ tag: Tag) throws {
+        try dbWriter.write { db in
+            _ = try tag.delete(db)
+        }
+    }
+    
+    /// Fetches tags for a specific asset
+    func fetchTags(for assetId: Int64) throws -> [Tag] {
+        try dbWriter.read { db in
+            try Tag
+                .joining(required: Tag.assetTags.filter(AssetTag.Columns.assetId == assetId))
+                .fetchAll(db)
+        }
+    }
+}
+
+// MARK: - Asset Operations
+
+extension AppDatabase {
+    
+    /// Fetches an indexed asset by its local identifier
+    func fetchAsset(byLocalIdentifier identifier: String) throws -> IndexedAsset? {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .filter(IndexedAsset.Columns.localIdentifier == identifier)
+                .fetchOne(db)
+        }
+    }
+    
+    /// Fetches all indexed assets
+    func fetchAllAssets() throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .order(IndexedAsset.Columns.creationDate.desc)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Fetches assets by type
+    func fetchAssets(ofType type: AssetType) throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .filter(IndexedAsset.Columns.assetType == type.rawValue)
+                .order(IndexedAsset.Columns.creationDate.desc)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Fetches assets that have a specific tag
+    func fetchAssets(withTagId tagId: Int64) throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .joining(required: IndexedAsset.assetTags.filter(AssetTag.Columns.tagId == tagId))
+                .order(IndexedAsset.Columns.creationDate.desc)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Fetches untagged assets
+    func fetchUntaggedAssets() throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .having(IndexedAsset.assetTags.isEmpty)
+                .order(IndexedAsset.Columns.creationDate.desc)
+                .fetchAll(db)
+        }
+    }
+
+    /// Fetches assets that are missing a perceptual hash
+    func fetchAssetsWithoutHash(limit: Int) throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .filter(IndexedAsset.Columns.perceptualHash == nil)
+                .limit(limit)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Saves an indexed asset (insert or update)
+    @discardableResult
+    func saveAsset(_ asset: inout IndexedAsset) throws -> IndexedAsset {
+        try dbWriter.write { db in
+            try asset.save(db)
+        }
+        return asset
+    }
+    
+    /// Batch insert assets
+    func insertAssets(_ assets: [IndexedAsset]) throws {
+        try dbWriter.write { db in
+            for var asset in assets {
+                try asset.insert(db)
+            }
+        }
+    }
+    
+    /// Deletes assets that are no longer in the photo library
+    func deleteAssets(notIn identifiers: Set<String>) throws -> Int {
+        try dbWriter.write { db in
+            try IndexedAsset
+                .filter(!identifiers.contains(IndexedAsset.Columns.localIdentifier))
+                .deleteAll(db)
+        }
+    }
+    
+    /// Fetches potential duplicates (same perceptual hash)
+    func fetchPotentialDuplicates() throws -> [[IndexedAsset]] {
+        try dbWriter.read { db in
+            // Find hashes that appear more than once
+            let duplicateHashes = try String.fetchAll(db, sql: """
+                SELECT perceptualHash FROM indexed_assets
+                WHERE perceptualHash IS NOT NULL
+                GROUP BY perceptualHash
+                HAVING COUNT(*) > 1
+                """)
+            
+            var groups: [[IndexedAsset]] = []
+            for hash in duplicateHashes {
+                let assets = try IndexedAsset
+                    .filter(IndexedAsset.Columns.perceptualHash == hash)
+                    .order(IndexedAsset.Columns.creationDate)
+                    .fetchAll(db)
+                if assets.count > 1 {
+                    groups.append(assets)
+                }
+            }
+            return groups
+        }
+    }
+}
+
+// MARK: - Asset-Tag Operations
+
+extension AppDatabase {
+    
+    /// Assigns a tag to an asset
+    func assignTag(_ tagId: Int64, toAsset assetId: Int64) throws {
+        try dbWriter.write { db in
+            var assetTag = AssetTag(assetId: assetId, tagId: tagId)
+            try assetTag.insert(db, onConflict: .ignore)
+        }
+    }
+    
+    /// Assigns multiple tags to an asset
+    func assignTags(_ tagIds: [Int64], toAsset assetId: Int64) throws {
+        try dbWriter.write { db in
+            for tagId in tagIds {
+                var assetTag = AssetTag(assetId: assetId, tagId: tagId)
+                try assetTag.insert(db, onConflict: .ignore)
+            }
+        }
+    }
+    
+    /// Removes a tag from an asset
+    func removeTag(_ tagId: Int64, fromAsset assetId: Int64) throws {
+        try dbWriter.write { db in
+            try AssetTag
+                .filter(AssetTag.Columns.assetId == assetId && AssetTag.Columns.tagId == tagId)
+                .deleteAll(db)
+        }
+    }
+    
+    /// Batch assign tags to multiple assets
+    func assignTags(_ tagIds: [Int64], toAssets assetIds: [Int64]) throws {
+        try dbWriter.write { db in
+            for assetId in assetIds {
+                for tagId in tagIds {
+                    var assetTag = AssetTag(assetId: assetId, tagId: tagId)
+                    try assetTag.insert(db, onConflict: .ignore)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Search Operations
+
+extension AppDatabase {
+    
+    /// Search assets with filters
+    func searchAssets(
+        tagIds: [Int64] = [],
+        assetTypes: [AssetType] = [],
+        searchOperator: SavedSearch.SearchOperator = .and,
+        dateRange: ClosedRange<Date>? = nil,
+        includePhotos: Bool = true,
+        includeVideos: Bool = true
+    ) throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            var request = IndexedAsset.all()
+            
+            // Filter by media type
+            var mediaTypes: [Int] = []
+            if includePhotos { mediaTypes.append(1) }
+            if includeVideos { mediaTypes.append(2) }
+            if !mediaTypes.isEmpty {
+                request = request.filter(mediaTypes.contains(IndexedAsset.Columns.mediaType))
+            }
+            
+            // Filter by asset type
+            if !assetTypes.isEmpty {
+                let typeStrings = assetTypes.map { $0.rawValue }
+                request = request.filter(typeStrings.contains(IndexedAsset.Columns.assetType))
+            }
+            
+            // Filter by date range
+            if let dateRange = dateRange {
+                request = request.filter(
+                    IndexedAsset.Columns.creationDate >= dateRange.lowerBound &&
+                    IndexedAsset.Columns.creationDate <= dateRange.upperBound
+                )
+            }
+            
+            // Filter by tags
+            if !tagIds.isEmpty {
+                if searchOperator == .and {
+                    // All tags must match
+                    for tagId in tagIds {
+                        request = request.joining(required: IndexedAsset.assetTags.filter(AssetTag.Columns.tagId == tagId))
+                    }
+                } else {
+                    // Any tag matches
+                    request = request.joining(required: IndexedAsset.assetTags.filter(tagIds.contains(AssetTag.Columns.tagId)))
+                }
+            }
+            
+            return try request
+                .order(IndexedAsset.Columns.creationDate.desc)
+                .fetchAll(db)
+        }
+    }
+}
+
+// MARK: - Smart Rules Operations
+
+extension AppDatabase {
+    
+    /// Fetches all smart rules
+    func fetchAllSmartRules() throws -> [SmartRule] {
+        try dbWriter.read { db in
+            try SmartRule.fetchAll(db)
+        }
+    }
+    
+    /// Saves a smart rule
+    @discardableResult
+    func saveSmartRule(_ rule: inout SmartRule) throws -> SmartRule {
+        try dbWriter.write { db in
+            try rule.save(db)
+        }
+        return rule
+    }
+    
+    /// Deletes a smart rule
+    func deleteSmartRule(_ rule: SmartRule) throws {
+        try dbWriter.write { db in
+            _ = try rule.delete(db)
+        }
+    }
+}
+
+// MARK: - Saved Search Operations
+
+extension AppDatabase {
+    
+    /// Fetches all saved searches
+    func fetchAllSavedSearches() throws -> [SavedSearch] {
+        try dbWriter.read { db in
+            try SavedSearch.order(SavedSearch.Columns.name).fetchAll(db)
+        }
+    }
+    
+    /// Saves a saved search
+    @discardableResult
+    func saveSavedSearch(_ search: inout SavedSearch) throws -> SavedSearch {
+        try dbWriter.write { db in
+            try search.save(db)
+        }
+        return search
+    }
+    
+    /// Deletes a saved search
+    func deleteSavedSearch(_ search: SavedSearch) throws {
+        try dbWriter.write { db in
+            _ = try search.delete(db)
+        }
+    }
+}
+
+// MARK: - Statistics
+
+extension AppDatabase {
+    
+    /// Returns counts for various statistics
+    func fetchStatistics() throws -> (totalAssets: Int, taggedAssets: Int, untaggedAssets: Int, totalTags: Int) {
+        try dbWriter.read { db in
+            let totalAssets = try IndexedAsset.fetchCount(db)
+            let taggedAssets = try Int.fetchOne(db, sql: """
+                SELECT COUNT(DISTINCT assetId) FROM asset_tags
+                """) ?? 0
+            let untaggedAssets = totalAssets - taggedAssets
+            let totalTags = try Tag.fetchCount(db)
+            
+            return (totalAssets, taggedAssets, untaggedAssets, totalTags)
+        }
+    }
+    
+    /// Returns tag usage counts
+    func fetchTagUsageCounts() throws -> [Int64: Int] {
+        try dbWriter.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT tagId, COUNT(*) as count FROM asset_tags GROUP BY tagId
+                """)
+            var counts: [Int64: Int] = [:]
+            for row in rows {
+                counts[row["tagId"]] = row["count"]
+            }
+            return counts
+        }
+    }
+}
