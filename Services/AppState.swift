@@ -244,6 +244,23 @@ final class AppState {
         try database.removeTag(tagId, fromAsset: assetId)
         await refreshStatistics()
     }
+
+    func addOuttake(for assetId: Int64) async {
+        do {
+            try database.addOuttake(for: assetId)
+        } catch {
+            print("Error adding outtake: \(error)")
+        }
+    }
+
+    func recordRecentTag(_ tag: Tag) {
+        guard let tagId = tag.id else { return }
+        recentTags.removeAll { $0.id == tagId }
+        recentTags.insert(tag, at: 0)
+        if recentTags.count > 10 {
+            recentTags = Array(recentTags.prefix(10))
+        }
+    }
     
     // MARK: - Selection
     

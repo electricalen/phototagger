@@ -63,7 +63,8 @@ Phototagger/
 │   ├── IndexedAsset.swift  # Photo metadata we track
 │   ├── AssetTag.swift      # Many-to-many junction table
 │   ├── SmartRule.swift     # Auto-tagging rules
-│   └── SavedSearch.swift   # Smart collections
+│   ├── SavedSearch.swift   # Smart collections
+│   └── Outtake.swift       # Inbox dismissals (the "not tagging this" pile)
 │
 ├── Database/               # "Storage" - Persistence layer
 │   └── AppDatabase.swift   # All GRDB operations + high-performance search
@@ -141,6 +142,11 @@ Apple's `localIdentifier` is your friend. It survives app restarts, iCloud sync,
 
 #### 3. Batch Operations Are Everything
 Indexing 10,000 photos one-by-one would take forever. Processing in batches of 200 with a single database transaction? Fast and efficient.
+
+#### 4. The Inbox Sprint Finish Line (Feb 16, 2026)
+We wanted inbox cleanup to feel like a tiny game. So we introduced **Inbox Sprint**: one photo at a time, a tight row of quick tags, and a big Finish Line progress bar. Every tap moves you forward, and when you reach the end, you get a victory screen. It’s simple, but that tiny sense of momentum makes you want to keep going.
+
+The secret sauce was a new concept we call **Outtakes** — photos you’re explicitly choosing not to tag. They get pulled out of the inbox queue so you can keep sprinting without guilt or clutter. Think of it like telling the bouncer, “Not tonight.”
 
 ### Bugs We Squashed
 

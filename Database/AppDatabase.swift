@@ -106,7 +106,19 @@ final class AppDatabase: Sendable {
             try db.create(index: "idx_tags_isPinned", on: "tags", columns: ["isPinned"])
             try db.create(index: "idx_asset_tags_tagId", on: "asset_tags", columns: ["tagId"])
         }
-        
+
+        // v2: Outtakes (dismissed inbox items)
+        migrator.registerMigration("v2") { db in
+            try db.create(table: "outtakes") { t in
+                t.column("assetId", .integer).notNull()
+                    .references("indexed_assets", onDelete: .cascade)
+                t.column("dismissedAt", .datetime).notNull()
+                t.primaryKey(["assetId"])
+            }
+
+            try db.create(index: "idx_outtakes_assetId", on: "outtakes", columns: ["assetId"])
+        }
+
         return migrator
     }
 }
@@ -226,6 +238,27 @@ extension AppDatabase {
         }
     }
 
+    /// Fetches inbox assets (untagged and not dismissed)
+    func fetchInboxAssets(limit: Int? = nil) throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            var sql = """
+            SELECT indexed_assets.*
+            FROM indexed_assets
+            LEFT JOIN asset_tags ON asset_tags.assetId = indexed_assets.id
+            LEFT JOIN outtakes ON outtakes.assetId = indexed_assets.id
+            WHERE asset_tags.assetId IS NULL
+              AND outtakes.assetId IS NULL
+            ORDER BY indexed_assets.creationDate DESC
+            """
+
+            if let limit {
+                sql += " LIMIT \(limit)"
+            }
+
+            return try IndexedAsset.fetchAll(db, sql: sql)
+        }
+    }
+
     /// Fetches assets that are missing a perceptual hash
     func fetchAssetsWithoutHash(limit: Int) throws -> [IndexedAsset] {
         try dbWriter.read { db in
@@ -329,6 +362,34 @@ extension AppDatabase {
                     try assetTag.insert(db, onConflict: .ignore)
                 }
             }
+        }
+    }
+}
+
+// MARK: - Outtake Operations
+
+extension AppDatabase {
+    /// Marks an asset as an outtake (dismissed from inbox)
+    func addOuttake(for assetId: Int64) throws {
+        try dbWriter.write { db in
+            let outtake = Outtake(assetId: assetId)
+            try outtake.insert(db, onConflict: .ignore)
+        }
+    }
+
+    /// Removes an asset from the outtake list
+    func removeOuttake(for assetId: Int64) throws {
+        try dbWriter.write { db in
+            _ = try Outtake
+                .filter(Outtake.Columns.assetId == assetId)
+                .deleteAll(db)
+        }
+    }
+
+    /// Fetches all outtake asset IDs
+    func fetchOuttakeAssetIds() throws -> Set<Int64> {
+        try dbWriter.read { db in
+            try Int64.fetchSet(db, sql: "SELECT assetId FROM outtakes")
         }
     }
 }

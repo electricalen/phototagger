@@ -12,13 +12,19 @@ import Photos
 /// De-emphasizes already tagged photos and provides quick tagging workflow
 struct InboxView: View {
     @Bindable var appState: AppState
-    
+
+    private enum InboxRoute: Hashable {
+        case sprint
+    }
+
     @State private var assets: [IndexedAsset] = []
     @State private var taggedAssetIds: Set<Int64> = []
+    @State private var outtakeAssetIds: Set<Int64> = []
     @State private var isLoading = true
     @State private var selectedAsset: IndexedAsset?
     @State private var showingTagSheet = false
     @State private var showTaggedPhotos = false
+    @State private var navigationPath: [InboxRoute] = []
     
     private let columns = [
         GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 2)
@@ -27,19 +33,19 @@ struct InboxView: View {
     private var untaggedAssets: [IndexedAsset] {
         assets.filter { asset in
             guard let id = asset.id else { return true }
-            return !taggedAssetIds.contains(id)
+            return !taggedAssetIds.contains(id) && !outtakeAssetIds.contains(id)
         }
     }
-    
+
     private var taggedAssets: [IndexedAsset] {
         assets.filter { asset in
             guard let id = asset.id else { return false }
-            return taggedAssetIds.contains(id)
+            return taggedAssetIds.contains(id) && !outtakeAssetIds.contains(id)
         }
     }
-    
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             ZStack {
                 if isLoading {
                     loadingView
@@ -55,6 +61,12 @@ struct InboxView: View {
             .toolbar {
                 toolbarContent
             }
+            .navigationDestination(for: InboxRoute.self) { route in
+                switch route {
+                case .sprint:
+                    InboxSprintView(appState: appState)
+                }
+            }
             .sheet(item: $selectedAsset) { asset in
                 PhotoDetailView(asset: asset, appState: appState)
             }
@@ -64,6 +76,11 @@ struct InboxView: View {
                     appState.exitSelectionMode()
                     Task { await loadAssets() }
                 })
+            }
+            .onChange(of: navigationPath) { _, newValue in
+                if newValue.isEmpty {
+                    Task { await loadAssets() }
+                }
             }
             .task {
                 await loadAssets()
@@ -81,7 +98,11 @@ struct InboxView: View {
             VStack(alignment: .leading, spacing: 16) {
                 // Inbox header with count
                 inboxHeader
-                
+
+                InboxSprintCallout(remainingCount: untaggedAssets.count) {
+                    navigationPath.append(.sprint)
+                }
+
                 // Photo grid showing untagged first
                 LazyVGrid(columns: columns, spacing: 2) {
                     // Untagged photos (prominent)
@@ -345,13 +366,15 @@ struct InboxView: View {
         isLoading = true
         do {
             assets = try appState.database.fetchAllAssets()
-            
+
             // Get tagged status for all assets
             let assetIds = assets.compactMap { $0.id }
             if !assetIds.isEmpty {
                 let counts = try appState.database.fetchTagCounts(for: assetIds)
                 taggedAssetIds = Set(counts.filter { $0.value > 0 }.keys)
             }
+
+            outtakeAssetIds = try appState.database.fetchOuttakeAssetIds()
         } catch {
             print("Error loading assets: \(error)")
         }
@@ -361,6 +384,31 @@ struct InboxView: View {
     private func refresh() async {
         await appState.startIndexing()
         await loadAssets()
+    }
+}
+
+private struct InboxSprintCallout: View {
+    let remainingCount: Int
+    let onStart: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            HStack {
+                Label("Inbox Sprint", systemImage: "flag.checkered")
+                    .font(.headline)
+                Spacer()
+                Button("Start Sprint", systemImage: "play.fill") {
+                    onStart()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+
+            Text("Race through \(remainingCount) unprocessed photos and reach the finish line.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .padding()
+        .background(.thinMaterial, in: .rect(cornerRadius: 16))
     }
 }
 
