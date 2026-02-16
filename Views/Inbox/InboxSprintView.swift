@@ -41,16 +41,21 @@ struct InboxSprintView: View {
                     onExit: { dismiss() }
                 )
             } else {
-                InboxSprintImageCard(
-                    image: currentImage,
-                    isLoading: isImageLoading
-                )
+                ScrollView {
+                    VStack(alignment: .leading) {
+                        InboxSprintImageCard(
+                            image: currentImage,
+                            isLoading: isImageLoading
+                        )
 
-                InboxSprintTagList(tags: model.quickTags) { tag in
-                    Task { await model.applyTag(tag) }
-                } onAddTag: {
-                    showingCreateTag = true
+                        InboxSprintTagList(tags: model.quickTags) { tag in
+                            Task { await model.applyTag(tag) }
+                        } onAddTag: {
+                            showingCreateTag = true
+                        }
+                    }
                 }
+                .scrollIndicators(.hidden)
 
                 InboxSprintActionRow {
                     Task { await model.dismissCurrentAsset() }
