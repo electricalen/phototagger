@@ -33,17 +33,13 @@ struct BrowseView: View {
                 // Tag search input
                 tagSearchBar
                 
-                if searchText.isEmpty && selectedTags.isEmpty && !appState.topTags.isEmpty {
-                    topTagHints
-                }
-
                 // Selected tags chips
                 if !selectedTags.isEmpty {
                     selectedTagsBar
                 }
                 
-                // Tag suggestions (when typing)
-                if !searchText.isEmpty && !matchingTags.isEmpty {
+                // Tag suggestions (when typing or showing top tags)
+                if shouldShowTagSuggestions {
                     tagSuggestions
                 }
                 
@@ -123,7 +119,7 @@ struct BrowseView: View {
     // MARK: - Selected Tags Bar
     
     private var selectedTagsBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(selectedTags) { tag in
                     HStack(spacing: 6) {
@@ -163,14 +159,15 @@ struct BrowseView: View {
             .padding(.horizontal)
             .padding(.vertical, 8)
         }
+        .scrollIndicators(.hidden)
     }
     
     // MARK: - Tag Suggestions
     
     private var tagSuggestions: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(matchingTags.filter { tag in !selectedTags.contains(tag) }.prefix(8)) { tag in
+                ForEach(suggestionTags.filter { tag in !selectedTags.contains(tag) }.prefix(8)) { tag in
                     Button {
                         addTag(tag)
                     } label: {
@@ -200,6 +197,7 @@ struct BrowseView: View {
             .padding(.vertical, 8)
         }
         .background(Color(.secondarySystemBackground))
+        .scrollIndicators(.hidden)
     }
     
     // MARK: - Results Grid
@@ -324,41 +322,6 @@ struct BrowseView: View {
                     .multilineTextAlignment(.center)
             }
             
-            // Quick access to pinned tags
-            if !appState.topTags.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Top Tags")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-                    
-                    FlowLayout(spacing: 8) {
-                        ForEach(appState.topTags.prefix(10)) { tag in
-                            Button {
-                                addTag(tag)
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Circle()
-                                        .fill(Color(hex: tag.colorHex))
-                                        .frame(width: 8, height: 8)
-                                    
-                                    Text(tag.name)
-                                        .font(.subheadline)
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(Color(.tertiarySystemFill))
-                                .clipShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-                .padding()
-                .background(Color(.secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .padding(.horizontal, 32)
-            }
-            
             // Stats
             VStack(spacing: 4) {
                 Text("\(appState.statistics.taggedAssets) tagged photos")
@@ -374,42 +337,12 @@ struct BrowseView: View {
         .padding()
     }
 
-    private var topTagHints: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Top Tags")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    private var shouldShowTagSuggestions: Bool {
+        !suggestionTags.isEmpty
+    }
 
-            FlowLayout(spacing: 8) {
-                ForEach(appState.topTags.prefix(8)) { tag in
-                    Button {
-                        addTag(tag)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(Color(hex: tag.colorHex))
-                                .frame(width: 8, height: 8)
-                            
-                            Text(tag.name)
-                                .font(.subheadline)
-                            
-                            if tag.isPinned {
-                                Image(systemName: "star.fill")
-                                    .font(.caption2)
-                                    .foregroundStyle(.yellow)
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color(.tertiarySystemFill))
-                        .clipShape(.capsule)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .padding(.horizontal)
-        .padding(.top, 8)
+    private var suggestionTags: [Tag] {
+        searchText.isEmpty ? appState.topTags : matchingTags
     }
     
     private var noResultsView: some View {

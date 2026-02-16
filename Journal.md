@@ -161,6 +161,9 @@ The result is the same friendly **Top Tags** experience, but with sturdier roots
 #### 7. The "Create It While Sprinting" Shortcut (Feb 16, 2026)
 In Inbox Sprint, we realized there was a frustrating dead end: if you didn’t already have tags, you couldn’t add one mid‑flow. We added a **New Tag** button right in the Quick Tags header, plus a prominent call-to-action when the list is empty. It keeps the sprint moving and removes the “exit to set up tags” detour.
 
+#### 8. The "Top Tags Dropdown" Behavior (Feb 16, 2026)
+We noticed the Browse tab was showing **Top Tags** in two different places: the empty-state prompt and a lightweight hint list. That split attention and made the search area feel inconsistent. So we aligned it with the search behavior: when the search field is empty, the dropdown shows top tags; when you type, it shows matching tags. One place, one pattern, less visual noise.
+
 ### Bugs We Squashed
 
 #### The Disappearing Thumbnails
@@ -290,5 +293,5 @@ In Inbox Sprint, we realized there was a frustrating dead end: if you didn’t a
 
 ---
 
-*Last updated: February 2026*
+*Last updated: February 16, 2026*
 *Written by Claude + Human collaboration*
