@@ -15,6 +15,7 @@ struct InboxSprintView: View {
     @State private var model: InboxSprintModel
     @State private var currentImage: UIImage?
     @State private var isImageLoading = false
+    @State private var showingCreateTag = false
 
     @Environment(\.dismiss) private var dismiss
 
@@ -47,6 +48,8 @@ struct InboxSprintView: View {
 
                 InboxSprintTagList(tags: model.quickTags) { tag in
                     Task { await model.applyTag(tag) }
+                } onAddTag: {
+                    showingCreateTag = true
                 }
 
                 InboxSprintActionRow {
@@ -70,6 +73,9 @@ struct InboxSprintView: View {
         }
         .task(id: model.currentAsset?.id) {
             await loadCurrentImage()
+        }
+        .sheet(isPresented: $showingCreateTag) {
+            CreateTagSheet(appState: appState)
         }
     }
 
@@ -153,18 +159,30 @@ private struct InboxSprintImageCard: View {
 private struct InboxSprintTagList: View {
     let tags: [Tag]
     let onTagSelected: (Tag) -> Void
+    let onAddTag: () -> Void
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text("Quick Tags")
-                .font(.headline)
+            HStack {
+                Text("Quick Tags")
+                    .font(.headline)
+                Spacer()
+                Button("New Tag", systemImage: "plus") {
+                    onAddTag()
+                }
+                .font(.subheadline)
+            }
 
             if tags.isEmpty {
-                ContentUnavailableView(
-                    "No tags yet",
-                    systemImage: "tag",
-                    description: Text("Create a tag to start the sprint")
-                )
+                ContentUnavailableView {
+                    Label("No tags yet", systemImage: "tag")
+                } description: {
+                    Text("Create a tag to start the sprint")
+                } actions: {
+                    Button("Create Tag", systemImage: "plus") {
+                        onAddTag()
+                    }
+                }
             } else {
                 FlowLayout(spacing: 8) {
                     ForEach(tags) { tag in

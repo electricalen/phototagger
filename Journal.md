@@ -158,6 +158,9 @@ We later moved tag usage tracking into the database. The reason: `UserDefaults` 
 
 The result is the same friendly **Top Tags** experience, but with sturdier roots — more like a library record than a sticky note.
 
+#### 7. The "Create It While Sprinting" Shortcut (Feb 16, 2026)
+In Inbox Sprint, we realized there was a frustrating dead end: if you didn’t already have tags, you couldn’t add one mid‑flow. We added a **New Tag** button right in the Quick Tags header, plus a prominent call-to-action when the list is empty. It keeps the sprint moving and removes the “exit to set up tags” detour.
+
 ### Bugs We Squashed
 
 #### The Disappearing Thumbnails
