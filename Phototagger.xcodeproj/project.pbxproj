@@ -6,17 +6,22 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		87BCC8942F437FEF0065F91E /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87BCC8922F437FEF0065F91E /* ContentView.swift */; };
+		87BCC8952F437FEF0065F91E /* PhototaggerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87BCC8932F437FEF0065F91E /* PhototaggerApp.swift */; };
+		87BCC8962F437FEF0065F91E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8912F437FEF0065F91E /* Assets.xcassets */; };
+		87BCC8982F4380090065F91E /* Agents.md in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8972F4380090065F91E /* Agents.md */; };
+		87BCC89A2F43809C0065F91E /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8992F43809C0065F91E /* .gitignore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		87BCC8812F437F830065F91E /* Phototagger.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Phototagger.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		87BCC8912F437FEF0065F91E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		87BCC8922F437FEF0065F91E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		87BCC8932F437FEF0065F91E /* PhototaggerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhototaggerApp.swift; sourceTree = "<group>"; };
+		87BCC8972F4380090065F91E /* Agents.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Agents.md; sourceTree = "<group>"; };
+		87BCC8992F43809C0065F91E /* .gitignore */ = {isa = PBXFileReference; lastKnownFileType = text; path = .gitignore; sourceTree = "<group>"; };
 /* End PBXFileReference section */
-
-/* Begin PBXFileSystemSynchronizedRootGroup section */
-		87BCC8832F437F830065F91E /* Phototagger */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Phototagger;
-			sourceTree = "<group>";
-		};
-/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		87BCC87E2F437F830065F91E /* Frameworks */ = {
@@ -32,8 +37,12 @@
 		87BCC8782F437F830065F91E = {
 			isa = PBXGroup;
 			children = (
-				87BCC8832F437F830065F91E /* Phototagger */,
 				87BCC8822F437F830065F91E /* Products */,
+				87BCC8972F4380090065F91E /* Agents.md */,
+				87BCC8912F437FEF0065F91E /* Assets.xcassets */,
+				87BCC8922F437FEF0065F91E /* ContentView.swift */,
+				87BCC8932F437FEF0065F91E /* PhototaggerApp.swift */,
+				87BCC8992F43809C0065F91E /* .gitignore */,
 			);
 			sourceTree = "<group>";
 		};
@@ -59,9 +68,6 @@
 			buildRules = (
 			);
 			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				87BCC8832F437F830065F91E /* Phototagger */,
 			);
 			name = Phototagger;
 			packageProductDependencies = (
@@ -109,6 +115,9 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				87BCC8982F4380090065F91E /* Agents.md in Resources */,
+				87BCC89A2F43809C0065F91E /* .gitignore in Resources */,
+				87BCC8962F437FEF0065F91E /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -119,6 +128,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				87BCC8942F437FEF0065F91E /* ContentView.swift in Sources */,
+				87BCC8952F437FEF0065F91E /* PhototaggerApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -1,0 +1,54 @@
+# Xcode
+.DS_Store
+
+## User settings
+xcuserdata/
+
+## Compat
+*.xccheckout
+*.xcuserstate
+
+## Build products
+build/
+DerivedData/
+
+## Obj-C/Swift specific
+*.hmap
+*.ipa
+
+## App packaging
+*.dSYM.zip
+*.dSYM
+
+## Swift Package Manager
+.build/
+.swiftpm/
+
+## CocoaPods
+Pods/
+
+## Carthage
+Carthage/Build/
+
+## fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+
+## Code coverage
+*.profdata
+
+## Playgrounds
+timeline.xctimeline
+playground.xcworkspace
+
+## Package resolution
+Package.resolved
+
+## Xcode project workspace
+*.xcworkspace
+!default.xcworkspace
+
+## Xcode local build
+*.xcscmblueprint
