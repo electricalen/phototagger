@@ -10,17 +10,19 @@ import SwiftUI
 /// The main tab-based navigation view
 struct MainTabView: View {
     @Bindable var appState: AppState
-    @State private var selectedTab: TabItem = .library
+    @State private var selectedTab: TabItem = .inbox
     
     enum TabItem: String, CaseIterable {
-        case library = "Library"
+        case inbox = "Inbox"
+        case browse = "Browse"
         case tags = "Tags"
         case cleanup = "Cleanup"
         case capture = "Capture"
         
         var icon: String {
             switch self {
-            case .library: "photo.on.rectangle"
+            case .inbox: "tray"
+            case .browse: "magnifyingglass"
             case .tags: "tag"
             case .cleanup: "sparkles"
             case .capture: "camera"
@@ -29,7 +31,8 @@ struct MainTabView: View {
         
         var selectedIcon: String {
             switch self {
-            case .library: "photo.on.rectangle.fill"
+            case .inbox: "tray.fill"
+            case .browse: "magnifyingglass"
             case .tags: "tag.fill"
             case .cleanup: "sparkles"
             case .capture: "camera.fill"
@@ -39,10 +42,16 @@ struct MainTabView: View {
     
     var body: some View {
         TabView(selection: $selectedTab) {
-            Tab(value: TabItem.library) {
-                LibraryView(appState: appState)
+            Tab(value: TabItem.inbox) {
+                InboxView(appState: appState)
             } label: {
-                Label(TabItem.library.rawValue, systemImage: TabItem.library.icon)
+                Label(TabItem.inbox.rawValue, systemImage: TabItem.inbox.icon)
+            }
+            
+            Tab(value: TabItem.browse) {
+                BrowseView(appState: appState)
+            } label: {
+                Label(TabItem.browse.rawValue, systemImage: TabItem.browse.icon)
             }
             
             Tab(value: TabItem.tags) {
@@ -69,4 +78,13 @@ struct MainTabView: View {
 
 #Preview {
     MainTabView(appState: try! AppState())
+}
+
+#Preview("Inbox Selected") {
+    MainTabView(appState: try! AppState())
+}
+
+#Preview("Browse Selected") {
+    let view = MainTabView(appState: try! AppState())
+    return view
 }

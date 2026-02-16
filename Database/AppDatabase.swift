@@ -447,6 +447,94 @@ extension AppDatabase {
     }
 }
 
+// MARK: - High-Performance Tag Search
+
+extension AppDatabase {
+    
+    /// Searches for tags by name prefix for instant filtering (optimized for typing)
+    func searchTagsByName(_ query: String) throws -> [Tag] {
+        guard !query.isEmpty else { return try fetchAllTags() }
+        
+        return try dbWriter.read { db in
+            try Tag
+                .filter(Tag.Columns.name.like("\(query)%") || Tag.Columns.name.like("% \(query)%"))
+                .order(Tag.Columns.isPinned.desc, Tag.Columns.name)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Fetches assets matching multiple tag names (case-insensitive, instant search)
+    func searchAssetsByTagNames(_ tagNames: [String]) throws -> [IndexedAsset] {
+        guard !tagNames.isEmpty else { return [] }
+        
+        return try dbWriter.read { db in
+            // First find matching tag IDs
+            var tagIds: [Int64] = []
+            for name in tagNames {
+                let lowercaseName = name.lowercased()
+                let matchingTags = try Tag
+                    .filter(Tag.Columns.name.collating(.localizedCaseInsensitiveCompare) == lowercaseName)
+                    .fetchAll(db)
+                tagIds.append(contentsOf: matchingTags.compactMap { $0.id })
+            }
+            
+            guard !tagIds.isEmpty else { return [] }
+            
+            // Find assets with ALL matching tags (AND logic)
+            var request = IndexedAsset.all()
+            for tagId in tagIds {
+                request = request.joining(required: IndexedAsset.assetTags.filter(AssetTag.Columns.tagId == tagId))
+            }
+            
+            return try request
+                .order(IndexedAsset.Columns.creationDate.desc)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Fetches assets with tag info for display (whether asset is tagged)
+    func fetchAssetsWithTagStatus() throws -> [(asset: IndexedAsset, isTagged: Bool)] {
+        try dbWriter.read { db in
+            let assets = try IndexedAsset
+                .order(IndexedAsset.Columns.creationDate.desc)
+                .fetchAll(db)
+            
+            // Get all tagged asset IDs in one query for performance
+            let taggedIds = try Int64.fetchSet(db, sql: "SELECT DISTINCT assetId FROM asset_tags")
+            
+            return assets.map { asset in
+                (asset: asset, isTagged: taggedIds.contains(asset.id ?? -1))
+            }
+        }
+    }
+    
+    /// Fetches tag count for a specific asset
+    func fetchTagCount(for assetId: Int64) throws -> Int {
+        try dbWriter.read { db in
+            try AssetTag
+                .filter(AssetTag.Columns.assetId == assetId)
+                .fetchCount(db)
+        }
+    }
+    
+    /// Batch fetch tag counts for multiple assets (optimized)
+    func fetchTagCounts(for assetIds: [Int64]) throws -> [Int64: Int] {
+        try dbWriter.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT assetId, COUNT(*) as count 
+                FROM asset_tags 
+                WHERE assetId IN (\(assetIds.map { String($0) }.joined(separator: ",")))
+                GROUP BY assetId
+                """)
+            var counts: [Int64: Int] = [:]
+            for row in rows {
+                counts[row["assetId"]] = row["count"]
+            }
+            return counts
+        }
+    }
+}
+
 // MARK: - Statistics
 
 extension AppDatabase {

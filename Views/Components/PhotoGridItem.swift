@@ -14,6 +14,8 @@ struct PhotoGridItem: View {
     let isSelected: Bool
     let isSelectionMode: Bool
     let photoLibrary: PhotoLibraryService
+    var isTagged: Bool = false
+    var deEmphasizeTagged: Bool = false
     
     @State private var thumbnail: UIImage?
     
@@ -36,6 +38,13 @@ struct PhotoGridItem: View {
             }
             .frame(minWidth: 100, minHeight: 100)
             .clipped()
+            // De-emphasize tagged photos when in inbox mode
+            .opacity(deEmphasizeTagged && isTagged ? 0.5 : 1.0)
+            
+            // Tagged indicator (small tag icon in top-left)
+            if isTagged && !isSelectionMode {
+                taggedIndicator
+            }
             
             // Type indicator badge
             if asset.assetType != .general {
@@ -57,6 +66,17 @@ struct PhotoGridItem: View {
         .task {
             await loadThumbnail()
         }
+    }
+    
+    private var taggedIndicator: some View {
+        Image(systemName: "tag.fill")
+            .font(.caption2)
+            .foregroundStyle(.white)
+            .padding(4)
+            .background(.green.opacity(0.85))
+            .clipShape(Circle())
+            .padding(4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     
     private var typeBadge: some View {

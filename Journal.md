@@ -66,7 +66,7 @@ Phototagger/
 │   └── SavedSearch.swift   # Smart collections
 │
 ├── Database/               # "Storage" - Persistence layer
-│   └── AppDatabase.swift   # All GRDB operations
+│   └── AppDatabase.swift   # All GRDB operations + high-performance search
 │
 ├── Services/               # "How" - Business logic
 │   ├── AppState.swift      # Central state management
@@ -74,8 +74,10 @@ Phototagger/
 │   └── IndexingService.swift      # Syncs photos to our DB
 │
 └── Views/                  # "Show" - User interface
-    ├── Components/         # Reusable pieces (TagChip, FlowLayout)
-    ├── Library/            # Photo grid and details
+    ├── Components/         # Reusable pieces (TagChip, FlowLayout, PhotoGridItem)
+    ├── Inbox/              # Untagged photos "to-do" view
+    ├── Browse/             # Tag-based search and browsing
+    ├── Library/            # Photo details (legacy library view)
     ├── Tags/               # Tag management
     ├── Cleanup/            # Duplicates, screenshots, etc.
     ├── Capture/            # Camera + immediate tagging
@@ -91,8 +93,9 @@ App Launch
     │
     └── Returning user → Main App
                            │
-                           ├── Library Tab (default)
-                           ├── Tags Tab
+                           ├── Inbox Tab (default) - Focus on untagged photos
+                           ├── Browse Tab - Search by tag names
+                           ├── Tags Tab - Manage tags
                            ├── Cleanup Tab
                            └── Capture Tab
 ```
@@ -210,6 +213,42 @@ Indexing 10,000 photos one-by-one would take forever. Processing in batches of 2
 1. **Widget Support**: Showing recent tagged photos on the home screen would increase engagement.
 2. **Shortcuts Integration**: "Tag last photo as receipt" would be killer for power users.
 3. **Export/Import Tags**: Users want to back up their tagging work.
+
+---
+
+## Recent Updates
+
+### Inbox + Browse Tab Redesign (Feb 16, 2026)
+
+**The Problem**: The original Library tab tried to do everything - show all photos, search, filter, and tag. It was overwhelming.
+
+**The Solution**: Split into two focused tabs:
+
+1. **Inbox Tab** - Your "to-do list" for photos
+   - Shows untagged photos prominently 
+   - Tagged photos are de-emphasized (faded) and collapsed by default
+   - Big header showing "X photos to tag" creates a satisfying goal
+   - "Select All" makes batch tagging quick
+   - Clear "All Caught Up!" celebration when inbox is empty
+
+2. **Browse Tab** - Find your tagged photos instantly
+   - Type-ahead tag search (50ms debounce for smooth typing)
+   - Multi-tag support (AND logic - all tags must match)
+   - Selected tags shown as removable chips
+   - Quick access to pinned/favorite tags
+   - Statistics showing tagged photo count
+
+**Performance Optimizations**:
+- Added `searchTagsByName()` for instant prefix matching
+- Added `fetchTagCounts()` batch query for tagged status
+- Debounced search to prevent excessive queries while typing
+
+**Visual Indicators**:
+- Green tag icon on thumbnails shows tagged photos
+- Faded appearance in inbox for already-tagged items
+- Collapsible "Already Tagged" section in inbox
+
+**Why This Works**: It's like email - you have an inbox (things to process) and search (things you've filed). Photos now have the same workflow.
 
 ---
 
