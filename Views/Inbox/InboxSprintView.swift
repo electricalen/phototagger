@@ -76,10 +76,10 @@ struct InboxSprintView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Restart", systemImage: "arrow.clockwise") {
-                    Task { await model.restart() }
+                Button("Undo", systemImage: "arrow.uturn.backward") {
+                    Task { await model.undo() }
                 }
-                .disabled(model.initialCount == 0)
+                .disabled(!model.canUndo)
             }
         }
         .task {

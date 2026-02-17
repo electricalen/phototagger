@@ -167,6 +167,9 @@ We noticed the Browse tab was showing **Top Tags** in two different places: the 
 #### 9. The "No Spaces in Tag Names" Rule (Feb 16, 2026)
 We decided tags should be single, clean tokens (no spaces). The fix was two-layered: the UI gently strips spaces as you type and explains what's happening, while the app state also sanitizes names before saving. That way, even if a tag sneaks through a different entry point, it still lands in the database space-free.
 
+#### 10. The "Similarity Dial" for Duplicates (Feb 17, 2026)
+Our duplicate detector started as a hard yes/no hash match, which made it feel too rigid. We added a similarity slider in the Cleanup screen, turning the search into a dial: crank it down for near-identical shots, turn it up when you want “same vibe” matches. It’s the same algorithm, but now it’s in the user’s hands.
+
 ### Bugs We Squashed
 
 #### The Disappearing Thumbnails

@@ -229,21 +229,26 @@ struct DuplicatesView: View {
         Group {
             if isLoading {
                 ProgressView("Scanning for duplicates...")
-            } else if duplicateGroups.isEmpty {
-                ContentUnavailableView(
-                    "No Duplicates Found",
-                    systemImage: "checkmark.circle",
-                    description: Text("Your library appears to be duplicate-free!")
-                )
             } else {
-                List {
-                    ForEach(Array(duplicateGroups.enumerated()), id: \.offset) { index, group in
-                        Section("Group \(index + 1) (\(group.count) similar)") {
-                            ForEach(group) { asset in
-                                DuplicateAssetRow(
-                                    asset: asset,
-                                    photoLibrary: appState.photoLibrary
-                                )
+                VStack(spacing: 16) {
+                    SimilarityThresholdControl(value: $appState.duplicateSimilarityThreshold)
+                    if duplicateGroups.isEmpty {
+                        ContentUnavailableView(
+                            "No Duplicates Found",
+                            systemImage: "checkmark.circle",
+                            description: Text("Your library appears to be duplicate-free!")
+                        )
+                    } else {
+                        List {
+                            ForEach(duplicateGroups.enumerated(), id: \.offset) { index, group in
+                                Section("Group \(index + 1) (\(group.count) similar)") {
+                                    ForEach(group) { asset in
+                                        DuplicateAssetRow(
+                                            asset: asset,
+                                            photoLibrary: appState.photoLibrary
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -277,12 +282,40 @@ struct DuplicatesView: View {
         
         // Then find duplicates
         do {
-            duplicateGroups = try appState.database.fetchPotentialDuplicates()
+            duplicateGroups = try appState.database.fetchPotentialDuplicates(similarityThreshold: Int(appState.duplicateSimilarityThreshold))
         } catch {
             print("Error fetching duplicates: \(error)")
         }
         
         isLoading = false
+    }
+}
+
+private struct SimilarityThresholdControl: View {
+    @Binding var value: Double
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            HStack {
+                Text("Similarity Threshold")
+                Spacer()
+                Text("\(Int(value))")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Slider(value: $value, in: 0...16, step: 1)
+
+            Text("Lower values find near-identical images. Higher values include more loosely similar photos.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(.rect(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Similarity threshold")
+        .accessibilityValue("\(Int(value))")
     }
 }
 

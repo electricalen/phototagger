@@ -36,6 +36,13 @@ final class AppState {
             UserDefaults.standard.set(accessMode.rawValue, forKey: "accessMode")
         }
     }
+
+    /// Similarity threshold for duplicate detection (lower = stricter).
+    var duplicateSimilarityThreshold: Double {
+        didSet {
+            UserDefaults.standard.set(duplicateSimilarityThreshold, forKey: "duplicateSimilarityThreshold")
+        }
+    }
     
     enum AccessMode: String, Sendable {
         case full = "full"
@@ -95,10 +102,13 @@ final class AppState {
         let storedHasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
         let storedAccessMode = UserDefaults.standard.string(forKey: "accessMode") ?? "full"
         let storedLastIndexDate = UserDefaults.standard.object(forKey: "lastIndexDate") as? Date
+        let storedSimilarityThreshold = UserDefaults.standard.object(forKey: "duplicateSimilarityThreshold") as? Double
         
         self.hasCompletedOnboarding = storedHasCompletedOnboarding
         self.accessMode = AccessMode(rawValue: storedAccessMode) ?? .full
         self.lastIndexDate = storedLastIndexDate
+        self.duplicateSimilarityThreshold = storedSimilarityThreshold ?? 6
+        // Default threshold can be tweaked here if needed.
         
         // Initialize database
         let databaseURL = try FileManager.default

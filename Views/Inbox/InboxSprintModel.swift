@@ -18,6 +18,19 @@ final class InboxSprintModel {
     var categorizedCount = 0
     var isLoading = false
 
+    // MARK: - Undo Support
+
+    enum UndoAction {
+        case tagApplied(asset: IndexedAsset, tagId: Int64)
+        case outtakeAdded(asset: IndexedAsset)
+    }
+
+    private(set) var undoStack: [UndoAction] = []
+
+    var canUndo: Bool {
+        !undoStack.isEmpty
+    }
+
     init(appState: AppState) {
         self.appState = appState
     }
@@ -57,11 +70,12 @@ final class InboxSprintModel {
     }
 
     func applyTag(_ tag: Tag) async {
-        guard let assetId = currentAsset?.id, let tagId = tag.id else { return }
+        guard let asset = currentAsset, let assetId = asset.id, let tagId = tag.id else { return }
 
         do {
             try appState.database.assignTag(tagId, toAsset: assetId)
             appState.recordRecentTag(tag)
+            undoStack.append(.tagApplied(asset: asset, tagId: tagId))
             await appState.refreshStatistics()
             advance()
         } catch {
@@ -70,14 +84,41 @@ final class InboxSprintModel {
     }
 
     func dismissCurrentAsset() async {
-        guard let assetId = currentAsset?.id else { return }
+        guard let asset = currentAsset, let assetId = asset.id else { return }
         await appState.addOuttake(for: assetId)
+        undoStack.append(.outtakeAdded(asset: asset))
         await appState.refreshStatistics()
         advance()
     }
 
     func restart() async {
         await loadQueue()
+        undoStack.removeAll()
+    }
+
+    func undo() async {
+        guard let action = undoStack.popLast() else { return }
+
+        do {
+            switch action {
+            case .tagApplied(let asset, let tagId):
+                guard let assetId = asset.id else { return }
+                try appState.database.removeTag(tagId, fromAsset: assetId)
+                // Re-insert the asset back into the queue at current position
+                queue.insert(asset, at: currentIndex)
+                categorizedCount -= 1
+
+            case .outtakeAdded(let asset):
+                guard let assetId = asset.id else { return }
+                try appState.database.removeOuttake(for: assetId)
+                // Re-insert the asset back into the queue at current position
+                queue.insert(asset, at: currentIndex)
+                categorizedCount -= 1
+            }
+            await appState.refreshStatistics()
+        } catch {
+            print("Error undoing action: \(error)")
+        }
     }
 
     var canGoBack: Bool {

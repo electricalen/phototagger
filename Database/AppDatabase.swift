@@ -357,29 +357,53 @@ extension AppDatabase {
         }
     }
     
-    /// Fetches potential duplicates (same perceptual hash)
-    func fetchPotentialDuplicates() throws -> [[IndexedAsset]] {
+    /// Fetches potential duplicates (perceptual-hash similarity)
+    func fetchPotentialDuplicates(similarityThreshold: Int) throws -> [[IndexedAsset]] {
         try dbWriter.read { db in
-            // Find hashes that appear more than once
-            let duplicateHashes = try String.fetchAll(db, sql: """
-                SELECT perceptualHash FROM indexed_assets
-                WHERE perceptualHash IS NOT NULL
-                GROUP BY perceptualHash
-                HAVING COUNT(*) > 1
-                """)
-            
+            let assetsWithHash = try IndexedAsset
+                .filter(IndexedAsset.Columns.perceptualHash != nil)
+                .order(IndexedAsset.Columns.creationDate)
+                .fetchAll(db)
+
+            let threshold = max(0, similarityThreshold)
+
             var groups: [[IndexedAsset]] = []
-            for hash in duplicateHashes {
-                let assets = try IndexedAsset
-                    .filter(IndexedAsset.Columns.perceptualHash == hash)
-                    .order(IndexedAsset.Columns.creationDate)
-                    .fetchAll(db)
-                if assets.count > 1 {
-                    groups.append(assets)
+            var consumed = Set<Int64>()
+
+            for asset in assetsWithHash {
+                guard let assetId = asset.id, !consumed.contains(assetId) else { continue }
+                guard let baseHash = parsePerceptualHash(asset.perceptualHash) else { continue }
+
+                var group: [IndexedAsset] = [asset]
+                consumed.insert(assetId)
+
+                for candidate in assetsWithHash {
+                    guard let candidateId = candidate.id, !consumed.contains(candidateId) else { continue }
+                    guard let candidateHash = parsePerceptualHash(candidate.perceptualHash) else { continue }
+
+                    let distance = hammingDistance(baseHash, candidateHash)
+                    if distance <= threshold {
+                        group.append(candidate)
+                        consumed.insert(candidateId)
+                    }
+                }
+
+                if group.count > 1 {
+                    groups.append(group)
                 }
             }
+
             return groups
         }
+    }
+
+    private func parsePerceptualHash(_ hash: String?) -> UInt64? {
+        guard let hash, !hash.isEmpty else { return nil }
+        return UInt64(hash, radix: 16)
+    }
+
+    private func hammingDistance(_ lhs: UInt64, _ rhs: UInt64) -> Int {
+        (lhs ^ rhs).nonzeroBitCount
     }
 }
 
@@ -390,7 +414,7 @@ extension AppDatabase {
     /// Assigns a tag to an asset
     func assignTag(_ tagId: Int64, toAsset assetId: Int64) throws {
         try dbWriter.write { db in
-            var assetTag = AssetTag(assetId: assetId, tagId: tagId)
+            let assetTag = AssetTag(assetId: assetId, tagId: tagId)
             try assetTag.insert(db, onConflict: .ignore)
         }
     }
@@ -399,7 +423,7 @@ extension AppDatabase {
     func assignTags(_ tagIds: [Int64], toAsset assetId: Int64) throws {
         try dbWriter.write { db in
             for tagId in tagIds {
-                var assetTag = AssetTag(assetId: assetId, tagId: tagId)
+                let assetTag = AssetTag(assetId: assetId, tagId: tagId)
                 try assetTag.insert(db, onConflict: .ignore)
             }
         }
