@@ -224,14 +224,49 @@ struct DuplicatesView: View {
     @State private var duplicateGroups: [[IndexedAsset]] = []
     @State private var isLoading = true
     @State private var isGeneratingHashes = false
+    @State private var checkedAssetIds: Set<Int64> = []
+    @State private var showingDeleteConfirmation = false
+    
+    /// Returns true if a group has at least one checked item
+    private func groupHasCheckedItem(group: [IndexedAsset]) -> Bool {
+        group.contains { asset in
+            guard let id = asset.id else { return false }
+            return checkedAssetIds.contains(id)
+        }
+    }
+    
+    /// Returns the count of unchecked items that will be deleted
+    private var uncheckedItemsToDeleteCount: Int {
+        duplicateGroups.reduce(0) { count, group in
+            guard groupHasCheckedItem(group: group) else { return count }
+            return count + group.filter { asset in
+                guard let id = asset.id else { return true }
+                return !checkedAssetIds.contains(id)
+            }.count
+        }
+    }
+    
+    /// Returns whether the delete button should be enabled
+    private var canDelete: Bool {
+        uncheckedItemsToDeleteCount > 0
+    }
     
     var body: some View {
         Group {
             if isLoading {
                 ProgressView("Scanning for duplicates...")
             } else {
-                VStack(spacing: 16) {
+                VStack(spacing: 0) {
+                    if !duplicateGroups.isEmpty {
+                        deleteUncheckedButton
+                            .padding()
+                            .disabled(!canDelete)
+                    }
+                    
                     SimilarityThresholdControl(value: $appState.duplicateSimilarityThreshold)
+                        .padding(.horizontal)
+                        .padding(.vertical, 8)
+                    
                     if duplicateGroups.isEmpty {
                         ContentUnavailableView(
                             "No Duplicates Found",
@@ -242,10 +277,17 @@ struct DuplicatesView: View {
                         List {
                             ForEach(duplicateGroups.enumerated(), id: \.offset) { index, group in
                                 Section("Group \(index + 1) (\(group.count) similar)") {
+                                    let groupHasSelection = groupHasCheckedItem(group: group)
                                     ForEach(group) { asset in
+                                        let isChecked = asset.id.map { checkedAssetIds.contains($0) } ?? false
                                         DuplicateAssetRow(
                                             asset: asset,
-                                            photoLibrary: appState.photoLibrary
+                                            photoLibrary: appState.photoLibrary,
+                                            isChecked: isChecked,
+                                            isPendingDelete: groupHasSelection && !isChecked,
+                                            onToggleCheck: {
+                                                toggleCheck(asset)
+                                            }
                                         )
                                     }
                                 }
@@ -267,7 +309,75 @@ struct DuplicatesView: View {
                 }
             }
         }
+        .alert("Delete Unchecked Photos?", isPresented: $showingDeleteConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete \(uncheckedItemsToDeleteCount) Photos", role: .destructive) {
+                deleteUncheckedPhotos()
+            }
+        } message: {
+            Text("All unchecked photos in groups where at least one photo is checked will be moved to Recently Deleted. This action cannot be undone.")
+        }
         .task {
+            await scan()
+        }
+        .onChange(of: appState.duplicateSimilarityThreshold) {
+            Task { await scan() }
+        }
+    }
+    
+    private var deleteUncheckedButton: some View {
+        Button(role: .destructive) {
+            showingDeleteConfirmation = true
+        } label: {
+            HStack {
+                Image(systemName: "trash")
+                if canDelete {
+                    Text("Delete \(uncheckedItemsToDeleteCount) Unchecked")
+                } else {
+                    Text("Delete Unchecked")
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.red)
+    }
+    
+    private func toggleCheck(_ asset: IndexedAsset) {
+        guard let id = asset.id else { return }
+        if checkedAssetIds.contains(id) {
+            checkedAssetIds.remove(id)
+        } else {
+            checkedAssetIds.insert(id)
+        }
+    }
+    
+    private func deleteUncheckedPhotos() {
+        var identifiersToDelete: [String] = []
+        
+        for group in duplicateGroups {
+            guard groupHasCheckedItem(group: group) else { continue }
+            
+            for asset in group {
+                guard let id = asset.id else { continue }
+                if !checkedAssetIds.contains(id) {
+                    identifiersToDelete.append(asset.localIdentifier)
+                }
+            }
+        }
+        
+        guard !identifiersToDelete.isEmpty else { return }
+        
+        let fetchResult = appState.photoLibrary.fetchAssets(identifiers: identifiersToDelete)
+        var assets: [PHAsset] = []
+        fetchResult.enumerateObjects { asset, _, _ in
+            assets.append(asset)
+        }
+        
+        Task {
+            try? await appState.photoLibrary.deleteAssets(assets)
+            await appState.syncDeletions()
+            checkedAssetIds.removeAll()
             await scan()
         }
     }
@@ -322,11 +432,22 @@ private struct SimilarityThresholdControl: View {
 private struct DuplicateAssetRow: View {
     let asset: IndexedAsset
     let photoLibrary: PhotoLibraryService
+    let isChecked: Bool
+    let isPendingDelete: Bool
+    let onToggleCheck: () -> Void
     
     @State private var thumbnail: UIImage?
     
     var body: some View {
         HStack(spacing: 12) {
+            // Checkbox
+            Button(action: onToggleCheck) {
+                Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(isChecked ? .blue : .secondary)
+            }
+            .buttonStyle(.plain)
+            
             Group {
                 if let thumbnail {
                     Image(uiImage: thumbnail)
@@ -349,10 +470,23 @@ private struct DuplicateAssetRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                
+                if isPendingDelete {
+                    Text("Will be deleted")
+                        .font(.caption)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.red)
+                        .clipShape(.capsule)
+                }
             }
             
             Spacer()
         }
+        .listRowBackground(
+            isPendingDelete ? Color.red.opacity(0.15) : nil
+        )
         .task {
             await loadThumbnail()
         }
