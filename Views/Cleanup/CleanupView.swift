@@ -10,6 +10,7 @@ import SwiftUI
 /// The cleanup view for finding duplicates, screenshots, and large files
 struct CleanupView: View {
     @Bindable var appState: AppState
+    let onOpenSettings: () -> Void
     @State private var selectedModule: CleanupModule = .duplicates
     
     var body: some View {
@@ -46,7 +47,10 @@ struct CleanupView: View {
     private func moduleDetailView(for module: CleanupModule) -> some View {
         switch module {
         case .duplicates:
-            DuplicatesView(appState: appState)
+            DuplicatesView(
+                appState: appState,
+                onOpenSettings: onOpenSettings
+            )
         case .screenshots:
             ScreenshotsView(appState: appState)
         case .largeVideos:
@@ -58,5 +62,8 @@ struct CleanupView: View {
 }
 
 #Preview {
-    CleanupView(appState: try! AppState())
+    CleanupView(
+        appState: try! AppState(),
+        onOpenSettings: {}
+    )
 }

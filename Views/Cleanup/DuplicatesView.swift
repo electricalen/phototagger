@@ -21,8 +21,10 @@ private struct DuplicateFullScreenSelection: Identifiable {
 
 struct DuplicatesView: View {
     @Bindable var appState: AppState
+    let onOpenSettings: () -> Void
     @State private var duplicateGroups: [[IndexedAsset]] = []
-    @State private var isLoading = true
+    @State private var isLoading = false
+    @State private var isScanning = false
     @State private var isGeneratingHashes = false
     @State private var checkedAssetIds: Set<Int64> = []
     @State private var showingDeleteConfirmation = false
@@ -66,7 +68,8 @@ struct DuplicatesView: View {
                     
                     SensitivityIndicator(
                         threshold: appState.duplicateSimilarityThreshold,
-                        algorithm: appState.duplicateHashAlgorithm
+                        algorithm: appState.duplicateHashAlgorithm,
+                        onOpenSettings: onOpenSettings
                     )
                     .padding(.horizontal)
                     .padding(.vertical, 8)
@@ -198,36 +201,44 @@ struct DuplicatesView: View {
         }
     }
     
+    @MainActor
     private func scan() async {
-        print("[DuplicatesView] Starting scan with algorithm: \(appState.duplicateHashAlgorithm.rawValue)")
+        guard !isScanning else { return }
+        isScanning = true
+        defer { isScanning = false }
+        let startTime = ContinuousClock.now
+        let minimumLoadingDisplay = Duration.milliseconds(350)
         isLoading = true
+        defer { isLoading = false }
         duplicateGroups = [] // Clear previous results
         checkedAssetIds = [] // Clear selections
+        await Task.yield()
         
         // Generate feature prints for any new assets
         isGeneratingHashes = true
+        defer { isGeneratingHashes = false }
+        await Task.yield()
         do {
             try await appState.indexingService.generateHashes(limit: 500)
         } catch {
-            print("[DuplicatesView] Error generating hashes: \(error)")
         }
-        isGeneratingHashes = false
         
         // Find duplicates using the selected algorithm
         do {
             let threshold = Int(appState.duplicateSimilarityThreshold)
             let algorithm = appState.duplicateHashAlgorithm.rawValue
-            print("[DuplicatesView] Fetching duplicates with threshold: \(threshold), algorithm: \(algorithm)")
             duplicateGroups = try appState.database.fetchPotentialDuplicates(
                 similarityThreshold: threshold,
                 algorithm: algorithm
             )
-            print("[DuplicatesView] Found \(duplicateGroups.count) duplicate groups")
         } catch {
-            print("[DuplicatesView] Error fetching duplicates: \(error)")
         }
         
-        isLoading = false
+        let elapsed = ContinuousClock.now - startTime
+        if elapsed < minimumLoadingDisplay {
+            let remaining = minimumLoadingDisplay - elapsed
+            try? await Task.sleep(for: remaining)
+        }
     }
 }
 
@@ -236,6 +247,7 @@ struct DuplicatesView: View {
 private struct SensitivityIndicator: View {
     let threshold: Double
     let algorithm: AppState.HashAlgorithm
+    let onOpenSettings: () -> Void
     
     private var sensitivityLabel: String {
         switch Int(threshold) {
@@ -283,14 +295,16 @@ private struct SensitivityIndicator: View {
             
             Spacer()
             
-            HStack(spacing: 4) {
-                Text("Adjust in Settings")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Image(systemName: "chevron.right")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+            Button(action: onOpenSettings) {
+                HStack(spacing: 4) {
+                    Text("Adjust in Settings")
+                    Image(systemName: "chevron.right")
+                        .font(.caption2)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

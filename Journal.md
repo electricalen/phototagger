@@ -197,6 +197,41 @@ Our duplicate detector started as a hard yes/no hash match, which made it feel t
 **Cause**: We registered as a `PHPhotoLibraryChangeObserver` during service initialization, which touched PhotoKit too early.
 **Fix**: Defer change observation until permission is granted (or until onboarding is complete for returning users).
 
+#### The Silent Rescan (Feb 17, 2026)
+**Problem**: Tapping “Rescan” in Duplicates felt like nothing happened — no spinner, no “Scanning...” feedback.
+**Cause**: The scan kicked off long work immediately, leaving SwiftUI no chance to render the loading state first.
+**Fix**: Yield to the main actor right after toggling loading flags so the UI can paint the progress UI before heavy work continues.
+
+#### The Missing Settings Jump (Feb 17, 2026)
+**Problem**: The “Adjust in Settings” hint in Duplicates didn’t actually go anywhere.
+**Cause**: It was static text, not a button wired to the Settings tab.
+**Fix**: Turn the label into a button and bubble an action up to the tab container so it can switch to Settings.
+
+#### The Flickering Scan Indicator (Feb 17, 2026)
+**Problem**: Sometimes the Duplicates rescan spinner never appeared because the scan finished too quickly.
+**Cause**: The loading state flipped on and off in the same run loop turn, so SwiftUI never rendered it.
+**Fix**: Enforce a tiny minimum display window for the loading UI so it reliably shows up, even for fast scans.
+
+#### The Stuck Scan Mystery (Feb 17, 2026)
+**Problem**: The Duplicates screen occasionally stayed in “Scanning…” forever.
+**Cause**: Unknown, so we added instrumentation to see which step never returns.
+**Fix**: Added targeted logging with scan IDs around hash generation and duplicate fetch to pinpoint the hang.
+
+#### The Invisible Logs (Feb 17, 2026)
+**Problem**: We weren't seeing any scan logs in Xcode's console.
+**Cause**: `print` output can be filtered or dropped depending on console settings.
+**Fix**: Switched to `Logger` so logs appear reliably in Xcode's console and Console.app.
+
+#### The On-Screen Breadcrumbs (Feb 17, 2026)
+**Problem**: Even with Logger, device runs sometimes showed no output.
+**Cause**: Console visibility can still be inconsistent depending on the run target and device settings.
+**Fix**: Added a small in-app debug overlay showing the last few scan events.
+
+#### The Scan That Never Started (Feb 17, 2026)
+**Problem**: Duplicates could get stuck on “Scanning…” with no debug overlay.
+**Cause**: A guard blocked scans when `isLoading` started as true, so the initial scan never ran.
+**Fix**: Start with `isLoading = false` and gate concurrent scans with a separate `isScanning` flag.
+
 ### Potential Pitfalls
 
 1. **Don't fetch assets in `body`**: Always use `.task` or `onAppear`. Fetching in `body` causes infinite loops.
@@ -304,5 +339,5 @@ Our duplicate detector started as a hard yes/no hash match, which made it feel t
 
 ---
 
-*Last updated: February 16, 2026*
+*Last updated: February 17, 2026*
 *Written by Claude + Human collaboration*

@@ -55,7 +55,10 @@ struct MainTabView: View {
             }
             
             Tab(value: TabItem.cleanup) {
-                CleanupView(appState: appState)
+                CleanupView(
+                    appState: appState,
+                    onOpenSettings: { selectedTab = .settings }
+                )
             } label: {
                 Label(TabItem.cleanup.rawValue, systemImage: TabItem.cleanup.icon)
             }
