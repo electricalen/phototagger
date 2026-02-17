@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Photos
+import AVKit
 
 /// The cleanup view for finding duplicates, screenshots, and large files
 struct CleanupView: View {
@@ -219,6 +220,13 @@ private struct CleanupModuleCard: View {
 
 // MARK: - Duplicates View
 
+private struct DuplicateFullScreenSelection: Identifiable {
+    let asset: IndexedAsset
+    let group: [IndexedAsset]
+    
+    var id: Int64 { asset.id ?? 0 }
+}
+
 struct DuplicatesView: View {
     @Bindable var appState: AppState
     @State private var duplicateGroups: [[IndexedAsset]] = []
@@ -226,6 +234,7 @@ struct DuplicatesView: View {
     @State private var isGeneratingHashes = false
     @State private var checkedAssetIds: Set<Int64> = []
     @State private var showingDeleteConfirmation = false
+    @State private var fullScreenSelection: DuplicateFullScreenSelection?
     
     /// Returns true if a group has at least one checked item
     private func groupHasCheckedItem(group: [IndexedAsset]) -> Bool {
@@ -287,6 +296,9 @@ struct DuplicatesView: View {
                                             isPendingDelete: groupHasSelection && !isChecked,
                                             onToggleCheck: {
                                                 toggleCheck(asset)
+                                            },
+                                            onImageTap: {
+                                                fullScreenSelection = DuplicateFullScreenSelection(asset: asset, group: group)
                                             }
                                         )
                                     }
@@ -316,6 +328,18 @@ struct DuplicatesView: View {
             }
         } message: {
             Text("All unchecked photos in groups where at least one photo is checked will be moved to Recently Deleted. This action cannot be undone.")
+        }
+        .fullScreenCover(item: $fullScreenSelection) { selection in
+            let initialIndex = selection.group.firstIndex(where: { $0.id == selection.asset.id }) ?? 0
+            DuplicateFullScreenView(
+                group: selection.group,
+                initialIndex: initialIndex,
+                photoLibrary: appState.photoLibrary,
+                checkedAssetIds: $checkedAssetIds,
+                onDismiss: {
+                    fullScreenSelection = nil
+                }
+            )
         }
         .task {
             await scan()
@@ -435,6 +459,7 @@ private struct DuplicateAssetRow: View {
     let isChecked: Bool
     let isPendingDelete: Bool
     let onToggleCheck: () -> Void
+    let onImageTap: () -> Void
     
     @State private var thumbnail: UIImage?
     
@@ -448,18 +473,21 @@ private struct DuplicateAssetRow: View {
             }
             .buttonStyle(.plain)
             
-            Group {
-                if let thumbnail {
-                    Image(uiImage: thumbnail)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                } else {
-                    Rectangle()
-                        .fill(Color(.systemGray5))
+            Button(action: onImageTap) {
+                Group {
+                    if let thumbnail {
+                        Image(uiImage: thumbnail)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    } else {
+                        Rectangle()
+                            .fill(Color(.systemGray5))
+                    }
                 }
+                .frame(width: 60, height: 60)
+                .clipShape(.rect(cornerRadius: 8))
             }
-            .frame(width: 60, height: 60)
-            .clipShape(.rect(cornerRadius: 8))
+            .buttonStyle(.plain)
             
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(asset.pixelWidth) × \(asset.pixelHeight)")
@@ -497,6 +525,121 @@ private struct DuplicateAssetRow: View {
             return
         }
         thumbnail = await photoLibrary.requestThumbnail(for: phAsset, targetSize: CGSize(width: 120, height: 120))
+    }
+}
+
+// MARK: - Duplicate Full Screen View
+
+private struct DuplicateFullScreenView: View {
+    let group: [IndexedAsset]
+    let initialIndex: Int
+    let photoLibrary: PhotoLibraryService
+    @Binding var checkedAssetIds: Set<Int64>
+    let onDismiss: () -> Void
+    
+    @State private var currentIndex: Int
+    
+    init(group: [IndexedAsset], initialIndex: Int, photoLibrary: PhotoLibraryService, checkedAssetIds: Binding<Set<Int64>>, onDismiss: @escaping () -> Void) {
+        self.group = group
+        self.initialIndex = initialIndex
+        self.photoLibrary = photoLibrary
+        self._checkedAssetIds = checkedAssetIds
+        self.onDismiss = onDismiss
+        self._currentIndex = State(initialValue: initialIndex)
+    }
+    
+    private var currentAsset: IndexedAsset? {
+        guard currentIndex >= 0 && currentIndex < group.count else { return nil }
+        return group[currentIndex]
+    }
+    
+    private var isCurrentChecked: Bool {
+        guard let asset = currentAsset, let id = asset.id else { return false }
+        return checkedAssetIds.contains(id)
+    }
+    
+    var body: some View {
+        NavigationStack {
+            TabView(selection: $currentIndex) {
+                ForEach(Array(group.enumerated()), id: \.element.id) { index, asset in
+                    DuplicateFullScreenPage(
+                        asset: asset,
+                        photoLibrary: photoLibrary
+                    )
+                    .tag(index)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .background(Color.black)
+            .ignoresSafeArea()
+            .navigationTitle("\(currentIndex + 1) of \(group.count)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(Color.black.opacity(0.8), for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark")
+                            .font(.headline)
+                    }
+                }
+                
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: toggleCurrentCheck) {
+                        HStack(spacing: 6) {
+                            Image(systemName: isCurrentChecked ? "checkmark.circle.fill" : "circle")
+                            Text(isCurrentChecked ? "Selected" : "Select")
+                        }
+                    }
+                    .tint(isCurrentChecked ? .blue : .white)
+                }
+            }
+        }
+    }
+    
+    private func toggleCurrentCheck() {
+        guard let asset = currentAsset, let id = asset.id else { return }
+        if checkedAssetIds.contains(id) {
+            checkedAssetIds.remove(id)
+        } else {
+            checkedAssetIds.insert(id)
+        }
+    }
+}
+
+private struct DuplicateFullScreenPage: View {
+    let asset: IndexedAsset
+    let photoLibrary: PhotoLibraryService
+    
+    @State private var fullImage: UIImage?
+    
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black
+                
+                if let fullImage {
+                    Image(uiImage: fullImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: geometry.size.width, maxHeight: geometry.size.height)
+                } else {
+                    ProgressView()
+                        .tint(.white)
+                }
+            }
+        }
+        .task {
+            await loadFullImage()
+        }
+    }
+    
+    private func loadFullImage() async {
+        guard let phAsset = photoLibrary.fetchAsset(identifier: asset.localIdentifier) else {
+            return
+        }
+        fullImage = await photoLibrary.requestFullSizeImage(for: phAsset)
     }
 }
 
@@ -678,10 +821,22 @@ private struct ScreenshotGridItem: View {
 
 // MARK: - Large Videos View
 
+private struct LargeVideoSelection: Identifiable {
+    let video: PHAsset
+    var id: String { video.localIdentifier }
+}
+
 struct LargeVideosView: View {
     @Bindable var appState: AppState
     @State private var videos: [PHAsset] = []
     @State private var isLoading = true
+    @State private var selectedForDeletion: Set<String> = []
+    @State private var showingDeleteConfirmation = false
+    @State private var fullScreenVideo: LargeVideoSelection?
+    
+    private var canDelete: Bool {
+        !selectedForDeletion.isEmpty
+    }
     
     var body: some View {
         Group {
@@ -694,15 +849,92 @@ struct LargeVideosView: View {
                     description: Text("No videos over 100MB found")
                 )
             } else {
-                List {
-                    ForEach(videos, id: \.localIdentifier) { video in
-                        LargeVideoRow(video: video, photoLibrary: appState.photoLibrary)
+                VStack(spacing: 0) {
+                    deleteButton
+                        .padding()
+                        .disabled(!canDelete)
+                    
+                    List {
+                        ForEach(videos, id: \.localIdentifier) { video in
+                            let isSelected = selectedForDeletion.contains(video.localIdentifier)
+                            LargeVideoRow(
+                                video: video,
+                                photoLibrary: appState.photoLibrary,
+                                isSelected: isSelected,
+                                onToggleSelection: {
+                                    toggleSelection(video)
+                                },
+                                onVideoTap: {
+                                    fullScreenVideo = LargeVideoSelection(video: video)
+                                }
+                            )
+                            .listRowBackground(
+                                isSelected ? Color.red.opacity(0.15) : nil
+                            )
+                        }
                     }
                 }
             }
         }
         .navigationTitle("Large Videos")
+        .alert("Delete Selected Videos?", isPresented: $showingDeleteConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete \(selectedForDeletion.count) Videos", role: .destructive) {
+                deleteSelectedVideos()
+            }
+        } message: {
+            Text("Selected videos will be moved to Recently Deleted. This action cannot be undone.")
+        }
+        .fullScreenCover(item: $fullScreenVideo) { selection in
+            LargeVideoPlayerView(
+                video: selection.video,
+                photoLibrary: appState.photoLibrary,
+                onDismiss: { fullScreenVideo = nil }
+            )
+        }
         .task {
+            await loadVideos()
+        }
+    }
+    
+    private var deleteButton: some View {
+        Button(role: .destructive) {
+            showingDeleteConfirmation = true
+        } label: {
+            HStack {
+                Image(systemName: "trash")
+                if canDelete {
+                    Text("Delete \(selectedForDeletion.count) Videos")
+                } else {
+                    Text("Delete Videos")
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.red)
+    }
+    
+    private func toggleSelection(_ video: PHAsset) {
+        if selectedForDeletion.contains(video.localIdentifier) {
+            selectedForDeletion.remove(video.localIdentifier)
+        } else {
+            selectedForDeletion.insert(video.localIdentifier)
+        }
+    }
+    
+    private func deleteSelectedVideos() {
+        let identifiers = Array(selectedForDeletion)
+        let fetchResult = appState.photoLibrary.fetchAssets(identifiers: identifiers)
+        var assets: [PHAsset] = []
+        fetchResult.enumerateObjects { asset, _, _ in
+            assets.append(asset)
+        }
+        
+        Task {
+            try? await appState.photoLibrary.deleteAssets(assets)
+            await appState.syncDeletions()
+            selectedForDeletion.removeAll()
             await loadVideos()
         }
     }
@@ -716,48 +948,80 @@ struct LargeVideosView: View {
 private struct LargeVideoRow: View {
     let video: PHAsset
     let photoLibrary: PhotoLibraryService
+    let isSelected: Bool
+    let onToggleSelection: () -> Void
+    let onVideoTap: () -> Void
     
     @State private var thumbnail: UIImage?
     @State private var fileSize: Int64 = 0
     
     var body: some View {
         HStack(spacing: 12) {
-            ZStack(alignment: .bottomTrailing) {
-                Group {
-                    if let thumbnail {
-                        Image(uiImage: thumbnail)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    } else {
-                        Rectangle()
-                            .fill(Color(.systemGray5))
-                    }
-                }
-                .frame(width: 80, height: 60)
-                .clipShape(.rect(cornerRadius: 8))
-                
-                Text(formatDuration(video.duration))
-                    .font(.caption2)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-                    .background(.ultraThinMaterial)
-                    .clipShape(.capsule)
-                    .padding(4)
-            }
+            // Checkbox
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .font(.title2)
+                .foregroundStyle(isSelected ? .blue : .secondary)
             
+            // Video thumbnail - tapping opens full screen player
+            Button(action: onVideoTap) {
+                ZStack(alignment: .bottomTrailing) {
+                    Group {
+                        if let thumbnail {
+                            Image(uiImage: thumbnail)
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                        } else {
+                            Rectangle()
+                                .fill(Color(.systemGray5))
+                        }
+                    }
+                    .frame(width: 80, height: 60)
+                    .clipShape(.rect(cornerRadius: 8))
+                    .overlay(
+                        Image(systemName: "play.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(.white)
+                            .shadow(radius: 2)
+                    )
+                    
+                    Text(formatDuration(video.duration))
+                        .font(.caption2)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                        .background(.ultraThinMaterial)
+                        .clipShape(.capsule)
+                        .padding(4)
+                }
+            }
+            .buttonStyle(.plain)
+            
+            // Info section
             VStack(alignment: .leading, spacing: 4) {
                 if let date = video.creationDate {
                     Text(date, style: .date)
                         .font(.subheadline)
+                        .foregroundStyle(.primary)
                 }
                 
                 Text(formatFileSize(fileSize))
                     .font(.caption)
                     .foregroundStyle(.red)
+                
+                if isSelected {
+                    Text("Will be deleted")
+                        .font(.caption)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.red)
+                        .clipShape(.capsule)
+                }
             }
             
             Spacer()
         }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onToggleSelection)
         .task {
             await loadInfo()
         }
@@ -785,6 +1049,85 @@ private struct LargeVideoRow: View {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
         return formatter.string(fromByteCount: bytes)
+    }
+}
+
+// MARK: - Large Video Player View
+
+private struct LargeVideoPlayerView: View {
+    let video: PHAsset
+    let photoLibrary: PhotoLibraryService
+    let onDismiss: () -> Void
+    
+    @State private var player: AVPlayer?
+    @State private var isLoading = true
+    
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                
+                if isLoading {
+                    ProgressView()
+                        .tint(.white)
+                } else if let player {
+                    VideoPlayerView(player: player)
+                        .ignoresSafeArea()
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(Color.black.opacity(0.8), for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark")
+                            .font(.headline)
+                    }
+                }
+            }
+        }
+        .task {
+            await loadVideo()
+        }
+        .onDisappear {
+            player?.pause()
+        }
+    }
+    
+    private func loadVideo() async {
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = true
+        options.deliveryMode = .highQualityFormat
+        
+        await withCheckedContinuation { continuation in
+            PHImageManager.default().requestPlayerItem(forVideo: video, options: options) { playerItem, _ in
+                Task { @MainActor in
+                    if let playerItem {
+                        self.player = AVPlayer(playerItem: playerItem)
+                        self.player?.play()
+                    }
+                    self.isLoading = false
+                    continuation.resume()
+                }
+            }
+        }
+    }
+}
+
+private struct VideoPlayerView: UIViewControllerRepresentable {
+    let player: AVPlayer
+    
+    func makeUIViewController(context: Context) -> AVPlayerViewController {
+        let controller = AVPlayerViewController()
+        controller.player = player
+        controller.showsPlaybackControls = true
+        return controller
+    }
+    
+    func updateUIViewController(_ uiViewController: AVPlayerViewController, context: Context) {
+        uiViewController.player = player
     }
 }
 
