@@ -179,6 +179,12 @@ Sometimes the progress UI just showed "--%" forever. The culprit wasn't the prog
 #### 13. The "Frozen Cleanup Tab" (Feb 17, 2026)
 We hit a nasty UX glitch: after changing scan settings and tapping Cleanup, the tab would look frozen until scanning finished. The root cause was synchronous duplicate matching running on the main actor. Fix: move the heavy duplicate scan into a detached task inside the database layer, and report progress back to the UI on the main actor. Result: the progress overlay shows instantly and the UI stays responsive.
 
+#### 14. The "60-Second Fence" (Feb 17, 2026)
+We discovered that visual similarity alone could lump together photos from totally different moments. The fix was a simple time fence: duplicates must also be close in capture time (default 60 seconds), and users can tune that window in Settings. It’s like telling the bouncer, “Only let in people who arrived together.”
+
+#### 15. The "Dial, Not Buttons" Shift (Feb 17, 2026)
+The time fence needed a more precise feel than +/- nudges. We swapped the stepper for a direct seconds entry and added a toggle to disable time filtering entirely. Now it’s a dial you can set, or switch off when it gets in the way.
+
 ### Bugs We Squashed
 
 #### The Disappearing Thumbnails

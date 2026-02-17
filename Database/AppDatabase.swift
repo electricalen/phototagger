@@ -434,16 +434,19 @@ extension AppDatabase {
     func fetchPotentialDuplicates(
         similarityThreshold: Int,
         algorithm: String = "visionPrint",
+        timeWindowSeconds: Int?,
         onProgress: ((Int, Int) -> Void)? = nil
     ) throws -> [[IndexedAsset]] {
         if algorithm == "pHash" {
             return try fetchPotentialDuplicatesUsingPHashDCT(
                 similarityThreshold: similarityThreshold,
+                timeWindowSeconds: timeWindowSeconds,
                 onProgress: onProgress
             )
         } else {
             return try fetchPotentialDuplicatesUsingVisionPrint(
                 similarityThreshold: similarityThreshold,
+                timeWindowSeconds: timeWindowSeconds,
                 onProgress: onProgress
             )
         }
@@ -452,12 +455,14 @@ extension AppDatabase {
     func fetchPotentialDuplicatesAsync(
         similarityThreshold: Int,
         algorithm: String = "visionPrint",
+        timeWindowSeconds: Int?,
         onProgress: (@MainActor @Sendable (Int, Int) -> Void)? = nil
     ) async throws -> [[IndexedAsset]] {
         try await Task.detached(priority: .userInitiated) {
             try self.fetchPotentialDuplicates(
                 similarityThreshold: similarityThreshold,
                 algorithm: algorithm,
+                timeWindowSeconds: timeWindowSeconds,
                 onProgress: { processed, total in
                     guard let onProgress else { return }
                     Task { @MainActor in
@@ -472,6 +477,7 @@ extension AppDatabase {
     /// Fetch duplicates using Vision feature prints with cosine distance
     private func fetchPotentialDuplicatesUsingVisionPrint(
         similarityThreshold: Int,
+        timeWindowSeconds: Int?,
         onProgress: ((Int, Int) -> Void)? = nil
     ) throws -> [[IndexedAsset]] {
         // Map slider value (0-10) to distance thresholds
@@ -518,6 +524,9 @@ extension AppDatabase {
             
             for (candidate, candidateVector) in assetFeatureVectors {
                 guard let candidateId = candidate.id, !consumed.contains(candidateId) else { continue }
+                guard isWithinDuplicateTimeWindow(base: asset, candidate: candidate, maxSeconds: timeWindowSeconds) else {
+                    continue
+                }
                 
                 // Compute cosine distance between feature vectors
                 let distance = cosineDistance(baseVector, candidateVector)
@@ -544,6 +553,7 @@ extension AppDatabase {
     /// Fetch duplicates using DCT-based pHash with Hamming distance
     private func fetchPotentialDuplicatesUsingPHashDCT(
         similarityThreshold: Int,
+        timeWindowSeconds: Int?,
         onProgress: ((Int, Int) -> Void)? = nil
     ) throws -> [[IndexedAsset]] {
         // Map slider value (0-10) to Hamming distance thresholds
@@ -588,6 +598,9 @@ extension AppDatabase {
                 guard let candidateId = candidate.id, !consumed.contains(candidateId),
                       let candidateHash = candidate.pHashDCT,
                       let candidateValue = UInt64(candidateHash, radix: 16) else { continue }
+                guard isWithinDuplicateTimeWindow(base: asset, candidate: candidate, maxSeconds: timeWindowSeconds) else {
+                    continue
+                }
                 
                 // Compute Hamming distance (number of differing bits)
                 let distance = hammingDistance(baseValue, candidateValue)
@@ -624,6 +637,12 @@ extension AppDatabase {
     /// Compute Hamming distance between two 64-bit values (number of differing bits)
     private func hammingDistance(_ a: UInt64, _ b: UInt64) -> Int {
         return (a ^ b).nonzeroBitCount
+    }
+
+    private func isWithinDuplicateTimeWindow(base: IndexedAsset, candidate: IndexedAsset, maxSeconds: Int?) -> Bool {
+        guard let maxSeconds else { return true }
+        guard let baseDate = base.creationDate, let candidateDate = candidate.creationDate else { return true }
+        return abs(baseDate.timeIntervalSince(candidateDate)) <= Double(maxSeconds)
     }
     
     /// Parse feature print data into float array

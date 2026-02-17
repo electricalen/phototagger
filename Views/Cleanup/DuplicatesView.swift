@@ -120,6 +120,7 @@ struct DuplicatesView: View {
             }
         }
         .navigationTitle("Duplicates")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if isLoading || isGeneratingHashes {
@@ -252,11 +253,13 @@ struct DuplicatesView: View {
         do {
             let threshold = Int(appState.duplicateSimilarityThreshold)
             let algorithm = appState.duplicateHashAlgorithm.rawValue
+            let timeWindowSeconds = appState.duplicateTimeWindowEnabled ? appState.duplicateTimeWindowSeconds : nil
             scanProgressDetail = "Comparing photos..."
             try Task.checkCancellation()
             let newGroups = try await appState.database.fetchPotentialDuplicatesAsync(
                 similarityThreshold: threshold,
                 algorithm: algorithm,
+                timeWindowSeconds: timeWindowSeconds,
                 onProgress: { processed, total in
                     if total > 0 {
                         scanProgressDetail = "Comparing photos \(processed) of \(total)"

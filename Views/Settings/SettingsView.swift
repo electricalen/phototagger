@@ -70,6 +70,7 @@ struct SettingsView: View {
 
 struct DuplicateDetectionSettingsView: View {
     @Bindable var appState: AppState
+    @FocusState private var isTimeWindowFieldFocused: Bool
     
     private var sensitivityLabel: String {
         switch Int(appState.duplicateSimilarityThreshold) {
@@ -165,6 +166,42 @@ struct DuplicateDetectionSettingsView: View {
             } footer: {
                 sensitivityFooterText
             }
+
+            // MARK: - Time Window
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    Toggle("Limit by capture time", isOn: $appState.duplicateTimeWindowEnabled)
+
+                    HStack {
+                        Text("Max Time Difference")
+                        Spacer()
+                        TextField("Seconds", value: $appState.duplicateTimeWindowSeconds, format: .number)
+                            .multilineTextAlignment(.trailing)
+                            .keyboardType(.numberPad)
+                            .monospacedDigit()
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 110)
+                            .disabled(!appState.duplicateTimeWindowEnabled)
+                            .focused($isTimeWindowFieldFocused)
+                        Text("sec")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 8)
+            } header: {
+                Text("Time Window")
+            } footer: {
+                if appState.duplicateTimeWindowEnabled {
+                    Text("Photos taken more than \(appState.duplicateTimeWindowSeconds) seconds apart will not be grouped together.")
+                } else {
+                    Text("Time filtering is off. Duplicate grouping ignores capture time.")
+                }
+            }
+            .onChange(of: appState.duplicateTimeWindowSeconds) { _, newValue in
+                if newValue < 1 {
+                    appState.duplicateTimeWindowSeconds = 1
+                }
+            }
             
             // MARK: - Sensitivity Guide
             Section {
@@ -195,6 +232,11 @@ struct DuplicateDetectionSettingsView: View {
                 Text("Sensitivity Guide")
             }
         }
+        .contentShape(.rect)
+        .onTapGesture {
+            isTimeWindowFieldFocused = false
+        }
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle("Duplicate Detection")
         .navigationBarTitleDisplayMode(.inline)
     }

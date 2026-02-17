@@ -50,6 +50,20 @@ final class AppState {
             UserDefaults.standard.set(duplicateHashAlgorithm.rawValue, forKey: "duplicateHashAlgorithm")
         }
     }
+
+    /// Maximum allowed time difference (in seconds) when grouping duplicates.
+    var duplicateTimeWindowSeconds: Int {
+        didSet {
+            UserDefaults.standard.set(duplicateTimeWindowSeconds, forKey: "duplicateTimeWindowSeconds")
+        }
+    }
+
+    /// Whether to enforce the max time difference when grouping duplicates.
+    var duplicateTimeWindowEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(duplicateTimeWindowEnabled, forKey: "duplicateTimeWindowEnabled")
+        }
+    }
     
     /// Hash algorithm options for duplicate detection
     enum HashAlgorithm: String, CaseIterable, Sendable {
@@ -140,12 +154,16 @@ final class AppState {
         let storedLastIndexDate = UserDefaults.standard.object(forKey: "lastIndexDate") as? Date
         let storedSimilarityThreshold = UserDefaults.standard.object(forKey: "duplicateSimilarityThreshold") as? Double
         let storedHashAlgorithm = UserDefaults.standard.string(forKey: "duplicateHashAlgorithm")
+        let storedTimeWindowSeconds = UserDefaults.standard.object(forKey: "duplicateTimeWindowSeconds") as? Int
+        let storedTimeWindowEnabled = UserDefaults.standard.object(forKey: "duplicateTimeWindowEnabled") as? Bool
         
         self.hasCompletedOnboarding = storedHasCompletedOnboarding
         self.accessMode = AccessMode(rawValue: storedAccessMode) ?? .full
         self.lastIndexDate = storedLastIndexDate
         self.duplicateSimilarityThreshold = storedSimilarityThreshold ?? 3
         self.duplicateHashAlgorithm = HashAlgorithm(rawValue: storedHashAlgorithm ?? "") ?? .visionPrint
+        self.duplicateTimeWindowSeconds = max(1, storedTimeWindowSeconds ?? 60)
+        self.duplicateTimeWindowEnabled = storedTimeWindowEnabled ?? true
         // Default threshold: 3 = "Normal" for Vision-based detection
         
         // Initialize database
