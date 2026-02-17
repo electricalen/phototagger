@@ -75,6 +75,91 @@ If SwiftData is configured to use CloudKit:
 - If the project requires secrets such as API keys, never include them in the repository.
 
 
+## File organization and size limits
+
+**Preventing monolithic files is critical for maintainability.** Follow these guidelines:
+
+### File size guidelines
+
+- **Target:** Keep files under 200-300 lines of code.
+- **Warning zone:** Files over 400 lines should be reviewed for splitting opportunities.
+- **Action required:** Files over 500 lines must be refactored into smaller, focused files.
+
+### One view per file
+
+- Each SwiftUI `View` struct should live in its own file.
+- The file should be named after the view: `ProfileView.swift` contains `ProfileView`.
+- Private helper views used only by that view can stay in the same file, but consider extracting them if they exceed ~50 lines.
+
+### When to create a new file
+
+Create a separate file when:
+
+1. **A subview is reusable** - If it could be used elsewhere, extract it.
+2. **A subview is complex** - If it has its own state, multiple properties, or significant logic.
+3. **A subview has its own responsibilities** - Row views, cell views, and item views typically deserve their own files.
+4. **You have multiple related types** - Enums, models, and helper structs related to a feature should be grouped logically.
+5. **The parent file is getting long** - If you're scrolling a lot, it's time to split.
+
+### Feature folder structure
+
+Organize views by feature with logical groupings:
+
+```
+Views/
+├── Cleanup/
+│   ├── CleanupView.swift          # Main view (navigation, coordination)
+│   ├── CleanupModule.swift        # Shared types, enums, small components
+│   ├── DuplicatesView.swift       # Feature-specific view
+│   ├── ScreenshotsView.swift      # Feature-specific view
+│   ├── LargeVideosView.swift      # Feature-specific view
+│   └── UntaggedView.swift         # Feature-specific view
+├── Library/
+│   ├── LibraryView.swift
+│   └── PhotoDetailView.swift
+└── Components/                    # Shared, reusable components
+    ├── PhotoGridItem.swift
+    └── QuickTagSheet.swift
+```
+
+### Naming conventions for split files
+
+- **Main view:** `FeatureView.swift` - The entry point and navigation coordinator.
+- **Subviews:** `FeatureSubfeatureView.swift` or just `SubfeatureView.swift` if the context is clear.
+- **Shared types:** `FeatureModule.swift` or `FeatureTypes.swift` - Enums, small helper views, shared models.
+- **Row/Cell views:** `FeatureRow.swift`, `FeatureCell.swift`, `FeatureGridItem.swift`.
+
+### What belongs together vs. apart
+
+**Keep together:**
+- A view and its tiny, single-use helper views (under 50 lines each)
+- A view and its `#Preview`
+- Closely related private extensions
+
+**Split apart:**
+- Views with distinct responsibilities (list view vs. detail view)
+- Views with their own complex state management
+- Reusable components
+- Large helper views (over 50 lines)
+- Model types and enums that could be shared
+
+### Refactoring triggers
+
+Proactively split files when:
+
+- Adding a new section or feature to an existing view
+- A view gains more than 2-3 `@State` properties
+- You find yourself using `// MARK: -` comments to navigate
+- The file requires scrolling to understand its structure
+- Multiple developers might work on different parts simultaneously
+
+### Access control after splitting
+
+- Use `internal` (default) for types that need to be accessed across files in the same module.
+- Use `private` for helper views that stay in the same file.
+- Use `fileprivate` sparingly; if something needs `fileprivate`, consider if it should be `internal` instead.
+
+
 ## PR instructions
 
 - If installed, make sure SwiftLint returns no warnings or errors before committing.
