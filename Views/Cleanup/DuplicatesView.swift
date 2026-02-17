@@ -26,6 +26,8 @@ struct DuplicatesView: View {
     @State private var isLoading = false
     @State private var isScanning = false
     @State private var isGeneratingHashes = false
+    @State private var scanTask: Task<Void, Never>?
+    @State private var scanProgressDetail = "Preparing scan..."
     @State private var checkedAssetIds: Set<Int64> = []
     @State private var showingDeleteConfirmation = false
     @State private var fullScreenSelection: DuplicateFullScreenSelection?
@@ -55,56 +57,66 @@ struct DuplicatesView: View {
     }
     
     var body: some View {
-        Group {
-            if isLoading {
-                ProgressView("Scanning for duplicates...")
-            } else {
-                VStack(spacing: 0) {
-                    if !duplicateGroups.isEmpty {
-                        deleteUncheckedButton
-                            .padding()
-                            .disabled(!canDelete)
-                    }
-                    
-                    SensitivityIndicator(
-                        threshold: appState.duplicateSimilarityThreshold,
-                        algorithm: appState.duplicateHashAlgorithm,
-                        onOpenSettings: onOpenSettings
+        ZStack {
+            VStack(spacing: 0) {
+                if !duplicateGroups.isEmpty {
+                    deleteUncheckedButton
+                        .padding()
+                        .disabled(!canDelete)
+                }
+                
+                SensitivityIndicator(
+                    threshold: appState.duplicateSimilarityThreshold,
+                    algorithm: appState.duplicateHashAlgorithm,
+                    onOpenSettings: onOpenSettings
+                )
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                
+                if duplicateGroups.isEmpty {
+                    ContentUnavailableView(
+                        "No Duplicates Found",
+                        systemImage: "checkmark.circle",
+                        description: Text("Your library appears to be duplicate-free!")
                     )
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
-                    
-                    if duplicateGroups.isEmpty {
-                        ContentUnavailableView(
-                            "No Duplicates Found",
-                            systemImage: "checkmark.circle",
-                            description: Text("Your library appears to be duplicate-free!")
-                        )
-                    } else {
-                        List {
-                            ForEach(duplicateGroups.enumerated(), id: \.offset) { index, group in
-                                Section("Group \(index + 1) (\(group.count) similar)") {
-                                    let groupHasSelection = groupHasCheckedItem(group: group)
-                                    ForEach(group) { asset in
-                                        let isChecked = asset.id.map { checkedAssetIds.contains($0) } ?? false
-                                        DuplicateAssetRow(
-                                            asset: asset,
-                                            photoLibrary: appState.photoLibrary,
-                                            isChecked: isChecked,
-                                            isPendingDelete: groupHasSelection && !isChecked,
-                                            onToggleCheck: {
-                                                toggleCheck(asset)
-                                            },
-                                            onImageTap: {
-                                                fullScreenSelection = DuplicateFullScreenSelection(asset: asset, group: group)
-                                            }
-                                        )
-                                    }
+                } else {
+                    List {
+                        ForEach(duplicateGroups.enumerated(), id: \.offset) { index, group in
+                            Section("Group \(index + 1) (\(group.count) similar)") {
+                                let groupHasSelection = groupHasCheckedItem(group: group)
+                                ForEach(group) { asset in
+                                    let isChecked = asset.id.map { checkedAssetIds.contains($0) } ?? false
+                                    DuplicateAssetRow(
+                                        asset: asset,
+                                        photoLibrary: appState.photoLibrary,
+                                        isChecked: isChecked,
+                                        isPendingDelete: groupHasSelection && !isChecked,
+                                        onToggleCheck: {
+                                            toggleCheck(asset)
+                                        },
+                                        onImageTap: {
+                                            fullScreenSelection = DuplicateFullScreenSelection(asset: asset, group: group)
+                                        }
+                                    )
                                 }
                             }
+                            .listSectionSeparator(.hidden)
                         }
                     }
                 }
+            }
+            .opacity(isLoading || scanTask != nil ? 0 : 1)
+            
+            if isLoading || scanTask != nil {
+                Color.black.opacity(0.2)
+                    .ignoresSafeArea()
+                DuplicateScanProgressView(
+                    detailText: scanProgressDetail,
+                    onCancel: {
+                        cancelScan()
+                    }
+                )
+                .transition(.opacity)
             }
         }
         .navigationTitle("Duplicates")
@@ -114,7 +126,7 @@ struct DuplicatesView: View {
                     ProgressView()
                 } else {
                     Button("Rescan") {
-                        Task { await scan() }
+                        startScan()
                     }
                 }
             }
@@ -140,7 +152,7 @@ struct DuplicatesView: View {
             )
         }
         .task {
-            await scan()
+            startScan()
         }
     }
     
@@ -197,7 +209,7 @@ struct DuplicatesView: View {
             try? await appState.photoLibrary.deleteAssets(assets)
             await appState.syncDeletions()
             checkedAssetIds.removeAll()
-            await scan()
+            startScan()
         }
     }
     
@@ -209,9 +221,12 @@ struct DuplicatesView: View {
         let startTime = ContinuousClock.now
         let minimumLoadingDisplay = Duration.milliseconds(350)
         isLoading = true
-        defer { isLoading = false }
-        duplicateGroups = [] // Clear previous results
-        checkedAssetIds = [] // Clear selections
+        defer {
+            isLoading = false
+            scanProgressDetail = "Preparing scan..."
+            scanTask = nil
+        }
+        scanProgressDetail = "Preparing scan..."
         await Task.yield()
         
         // Generate feature prints for any new assets
@@ -219,7 +234,17 @@ struct DuplicatesView: View {
         defer { isGeneratingHashes = false }
         await Task.yield()
         do {
-            try await appState.indexingService.generateHashes(limit: 500)
+            scanProgressDetail = "Generating hashes..."
+            try await appState.indexingService.generateHashes(limit: 500) { processed, total in
+                if total > 0 {
+                    scanProgressDetail = "Generating hashes \(processed) of \(total)"
+                } else {
+                    scanProgressDetail = "No new hashes needed"
+                }
+            }
+            try Task.checkCancellation()
+        } catch is CancellationError {
+            return
         } catch {
         }
         
@@ -227,10 +252,22 @@ struct DuplicatesView: View {
         do {
             let threshold = Int(appState.duplicateSimilarityThreshold)
             let algorithm = appState.duplicateHashAlgorithm.rawValue
-            duplicateGroups = try appState.database.fetchPotentialDuplicates(
+            scanProgressDetail = "Comparing photos..."
+            try Task.checkCancellation()
+            let newGroups = try await appState.database.fetchPotentialDuplicatesAsync(
                 similarityThreshold: threshold,
-                algorithm: algorithm
+                algorithm: algorithm,
+                onProgress: { processed, total in
+                    if total > 0 {
+                        scanProgressDetail = "Comparing photos \(processed) of \(total)"
+                    } else {
+                        scanProgressDetail = "No eligible photos to compare"
+                    }
+                }
             )
+            try Task.checkCancellation()
+            duplicateGroups = newGroups
+            checkedAssetIds = []
         } catch {
         }
         
@@ -239,6 +276,41 @@ struct DuplicatesView: View {
             let remaining = minimumLoadingDisplay - elapsed
             try? await Task.sleep(for: remaining)
         }
+    }
+
+    private func startScan() {
+        scanTask?.cancel()
+        scanProgressDetail = "Starting scan..."
+        isLoading = true
+        scanTask = Task {
+            await scan()
+        }
+    }
+
+    private func cancelScan() {
+        scanTask?.cancel()
+    }
+}
+
+private struct DuplicateScanProgressView: View {
+    let detailText: String
+    let onCancel: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+            Text("Scanning for duplicates...")
+                .font(.headline)
+            Text(detailText)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Button("Cancel", role: .cancel, action: onCancel)
+                .buttonStyle(.bordered)
+        }
+        .padding()
+        .frame(maxWidth: .infinity)
+        .background(.thinMaterial, in: .rect(cornerRadius: 16))
+        .padding()
     }
 }
 
@@ -327,58 +399,77 @@ private struct DuplicateAssetRow: View {
     
     @State private var thumbnail: UIImage?
     
+    private let checkboxSize: CGFloat = 28
+    private let rowSpacing: CGFloat = 12
+    private let thumbnailSize: CGFloat = 60
+    private var dividerLeadingInset: CGFloat {
+        checkboxSize + (rowSpacing * 2) + thumbnailSize
+    }
+    
     var body: some View {
-        HStack(spacing: 12) {
-            // Checkbox
-            Button(action: onToggleCheck) {
-                Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(isChecked ? .blue : .secondary)
-            }
-            .buttonStyle(.plain)
-            
-            Button(action: onImageTap) {
-                Group {
-                    if let thumbnail {
-                        Image(uiImage: thumbnail)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    } else {
-                        Rectangle()
-                            .fill(Color(.systemGray5))
+        VStack(spacing: 0) {
+            HStack(spacing: rowSpacing) {
+                // Checkbox
+                Button(action: onToggleCheck) {
+                    Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(isChecked ? .blue : .secondary)
+                }
+                .buttonStyle(.plain)
+                .frame(width: checkboxSize, height: checkboxSize)
+                
+                Button(action: onImageTap) {
+                    Group {
+                        if let thumbnail {
+                            Image(uiImage: thumbnail)
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                        } else {
+                            Rectangle()
+                                .fill(Color(.systemGray5))
+                        }
                     }
+                    .frame(width: thumbnailSize, height: thumbnailSize)
+                    .clipShape(.rect(cornerRadius: 8))
                 }
-                .frame(width: 60, height: 60)
-                .clipShape(.rect(cornerRadius: 8))
-            }
-            .buttonStyle(.plain)
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(asset.pixelWidth) × \(asset.pixelHeight)")
-                    .font(.subheadline)
+                .buttonStyle(.plain)
                 
-                if let date = asset.creationDate {
-                    Text(date, style: .date)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                Button(action: onToggleCheck) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let date = asset.creationDate {
+                            Text(date, format: .dateTime.year().month().day())
+                                .font(.body)
+                                .foregroundStyle(.primary)
+                            
+                            Text(date, format: .dateTime.hour().minute().second())
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        
+                        Text("Will be deleted")
+                            .font(.caption)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.red)
+                            .clipShape(.capsule)
+                            .opacity(isPendingDelete ? 1 : 0)
+                            .accessibilityHidden(!isPendingDelete)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
                 }
-                
-                if isPendingDelete {
-                    Text("Will be deleted")
-                        .font(.caption)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.red)
-                        .clipShape(.capsule)
-                }
+                .buttonStyle(.plain)
             }
             
-            Spacer()
+            Divider()
+                .padding(.leading, dividerLeadingInset)
         }
         .listRowBackground(
             isPendingDelete ? Color.red.opacity(0.15) : nil
         )
+        .listRowSeparator(.hidden)
         .task {
             await loadThumbnail()
         }
@@ -389,122 +480,5 @@ private struct DuplicateAssetRow: View {
             return
         }
         thumbnail = await photoLibrary.requestThumbnail(for: phAsset, targetSize: CGSize(width: 120, height: 120))
-    }
-}
-
-// MARK: - Duplicate Full Screen View
-
-private struct DuplicateFullScreenView: View {
-    let group: [IndexedAsset]
-    let initialIndex: Int
-    let photoLibrary: PhotoLibraryService
-    @Binding var checkedAssetIds: Set<Int64>
-    let onDismiss: () -> Void
-    
-    @State private var currentIndex: Int
-    
-    init(group: [IndexedAsset], initialIndex: Int, photoLibrary: PhotoLibraryService, checkedAssetIds: Binding<Set<Int64>>, onDismiss: @escaping () -> Void) {
-        self.group = group
-        self.initialIndex = initialIndex
-        self.photoLibrary = photoLibrary
-        self._checkedAssetIds = checkedAssetIds
-        self.onDismiss = onDismiss
-        self._currentIndex = State(initialValue: initialIndex)
-    }
-    
-    private var currentAsset: IndexedAsset? {
-        guard currentIndex >= 0 && currentIndex < group.count else { return nil }
-        return group[currentIndex]
-    }
-    
-    private var isCurrentChecked: Bool {
-        guard let asset = currentAsset, let id = asset.id else { return false }
-        return checkedAssetIds.contains(id)
-    }
-    
-    var body: some View {
-        NavigationStack {
-            TabView(selection: $currentIndex) {
-                ForEach(Array(group.enumerated()), id: \.element.id) { index, asset in
-                    DuplicateFullScreenPage(
-                        asset: asset,
-                        photoLibrary: photoLibrary
-                    )
-                    .tag(index)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .background(Color.black)
-            .ignoresSafeArea()
-            .navigationTitle("\(currentIndex + 1) of \(group.count)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarBackground(Color.black.opacity(0.8), for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: onDismiss) {
-                        Image(systemName: "xmark")
-                            .font(.headline)
-                    }
-                }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: toggleCurrentCheck) {
-                        HStack(spacing: 6) {
-                            Image(systemName: isCurrentChecked ? "checkmark.circle.fill" : "circle")
-                            Text(isCurrentChecked ? "Selected" : "Select")
-                        }
-                    }
-                    .tint(isCurrentChecked ? .blue : .white)
-                }
-            }
-        }
-    }
-    
-    private func toggleCurrentCheck() {
-        guard let asset = currentAsset, let id = asset.id else { return }
-        if checkedAssetIds.contains(id) {
-            checkedAssetIds.remove(id)
-        } else {
-            checkedAssetIds.insert(id)
-        }
-    }
-}
-
-// MARK: - Duplicate Full Screen Page
-
-private struct DuplicateFullScreenPage: View {
-    let asset: IndexedAsset
-    let photoLibrary: PhotoLibraryService
-    
-    @State private var fullImage: UIImage?
-    
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                Color.black
-                
-                if let fullImage {
-                    Image(uiImage: fullImage)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: geometry.size.width, maxHeight: geometry.size.height)
-                } else {
-                    ProgressView()
-                        .tint(.white)
-                }
-            }
-        }
-        .task {
-            await loadFullImage()
-        }
-    }
-    
-    private func loadFullImage() async {
-        guard let phAsset = photoLibrary.fetchAsset(identifier: asset.localIdentifier) else {
-            return
-        }
-        fullImage = await photoLibrary.requestFullSizeImage(for: phAsset)
     }
 }

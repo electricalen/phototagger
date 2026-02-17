@@ -170,6 +170,15 @@ We decided tags should be single, clean tokens (no spaces). The fix was two-laye
 #### 10. The "Similarity Dial" for Duplicates (Feb 17, 2026)
 Our duplicate detector started as a hard yes/no hash match, which made it feel too rigid. We added a similarity slider in the Cleanup screen, turning the search into a dial: crank it down for near-identical shots, turn it up when you want “same vibe” matches. It’s the same algorithm, but now it’s in the user’s hands.
 
+#### 11. The "Are We There Yet?" Progress Meter (Feb 17, 2026)
+Duplicate scanning used to feel like a black box: a spinner, a couple of vague messages, and no idea how long you had to wait. We wired progress callbacks into the duplicate matcher itself, so the UI can show a real percentage while it compares photos. It feels like swapping a foggy windshield for a GPS with a visible ETA.
+
+#### 12. The "--% Mystery" (Feb 17, 2026)
+Sometimes the progress UI just showed "--%" forever. The culprit wasn't the progress bar, it was the math: when there were zero photos eligible to hash or compare, the percentage had no denominator. We now detect the zero-total case and show a clear "No new hashes needed" / "No eligible photos to compare" message, with progress snapped to 100%. No more shruggy UI.
+
+#### 13. The "Frozen Cleanup Tab" (Feb 17, 2026)
+We hit a nasty UX glitch: after changing scan settings and tapping Cleanup, the tab would look frozen until scanning finished. The root cause was synchronous duplicate matching running on the main actor. Fix: move the heavy duplicate scan into a detached task inside the database layer, and report progress back to the UI on the main actor. Result: the progress overlay shows instantly and the UI stays responsive.
+
 ### Bugs We Squashed
 
 #### The Disappearing Thumbnails

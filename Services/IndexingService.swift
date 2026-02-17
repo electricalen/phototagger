@@ -186,21 +186,24 @@ final class IndexingService {
     // MARK: - Vision Feature Print Generation
     
     /// Generate perceptual hashes for assets that don't have one (legacy, kept for compatibility)
-    func generateHashes(limit: Int = 100) async throws {
+    func generateHashes(limit: Int = 100, onProgress: ((Int, Int) -> Void)? = nil) async throws {
         // Generates both Vision feature prints and DCT-based pHash
-        try await generateFeaturePrints(limit: limit)
+        try await generateFeaturePrints(limit: limit, onProgress: onProgress)
     }
     
     /// Generate Vision feature prints and pHash for accurate duplicate detection
     /// This method generates BOTH hash types for each asset that's missing either one
-    func generateFeaturePrints(limit: Int = 100) async throws {
+    func generateFeaturePrints(limit: Int = 100, onProgress: ((Int, Int) -> Void)? = nil) async throws {
         // Fetch assets missing any hash type (Vision OR pHash)
         let assetsNeedingHashes = try database.fetchAssetsWithoutAnyHash(limit: limit)
         
         print("[IndexingService] Found \(assetsNeedingHashes.count) assets needing hash generation")
         
+        let totalCount = assetsNeedingHashes.count
         var processedCount = 0
+        onProgress?(processedCount, totalCount)
         for var asset in assetsNeedingHashes {
+            try Task.checkCancellation()
             if let phAsset = photoLibrary.fetchAsset(identifier: asset.localIdentifier),
                let image = await requestImageForFeaturePrint(asset: phAsset) {
                 
@@ -224,8 +227,11 @@ final class IndexingService {
                 
                 if updated {
                     try database.saveAsset(&asset)
-                    processedCount += 1
                 }
+            }
+            processedCount += 1
+            if processedCount % 5 == 0 || processedCount == totalCount {
+                onProgress?(processedCount, totalCount)
             }
         }
         

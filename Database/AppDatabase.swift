@@ -431,16 +431,49 @@ extension AppDatabase {
     /// - 3-5: Normal (recommended)
     /// - 6-8: Relaxed (more matches, some false positives)
     /// - 9-10: Very relaxed (may match different images)
-    func fetchPotentialDuplicates(similarityThreshold: Int, algorithm: String = "visionPrint") throws -> [[IndexedAsset]] {
+    func fetchPotentialDuplicates(
+        similarityThreshold: Int,
+        algorithm: String = "visionPrint",
+        onProgress: ((Int, Int) -> Void)? = nil
+    ) throws -> [[IndexedAsset]] {
         if algorithm == "pHash" {
-            return try fetchPotentialDuplicatesUsingPHashDCT(similarityThreshold: similarityThreshold)
+            return try fetchPotentialDuplicatesUsingPHashDCT(
+                similarityThreshold: similarityThreshold,
+                onProgress: onProgress
+            )
         } else {
-            return try fetchPotentialDuplicatesUsingVisionPrint(similarityThreshold: similarityThreshold)
+            return try fetchPotentialDuplicatesUsingVisionPrint(
+                similarityThreshold: similarityThreshold,
+                onProgress: onProgress
+            )
         }
+    }
+
+    func fetchPotentialDuplicatesAsync(
+        similarityThreshold: Int,
+        algorithm: String = "visionPrint",
+        onProgress: (@MainActor @Sendable (Int, Int) -> Void)? = nil
+    ) async throws -> [[IndexedAsset]] {
+        try await Task.detached(priority: .userInitiated) {
+            try self.fetchPotentialDuplicates(
+                similarityThreshold: similarityThreshold,
+                algorithm: algorithm,
+                onProgress: { processed, total in
+                    guard let onProgress else { return }
+                    Task { @MainActor in
+                        onProgress(processed, total)
+                    }
+                }
+            )
+        }
+        .value
     }
     
     /// Fetch duplicates using Vision feature prints with cosine distance
-    private func fetchPotentialDuplicatesUsingVisionPrint(similarityThreshold: Int) throws -> [[IndexedAsset]] {
+    private func fetchPotentialDuplicatesUsingVisionPrint(
+        similarityThreshold: Int,
+        onProgress: ((Int, Int) -> Void)? = nil
+    ) throws -> [[IndexedAsset]] {
         // Map slider value (0-10) to distance thresholds
         // Based on observed distances: similar images are ~0.3-0.5, different images are ~1.0+
         let maxDistance: Float
@@ -470,8 +503,14 @@ extension AppDatabase {
         
         var groups: [[IndexedAsset]] = []
         var consumed = Set<Int64>()
+        let totalCount = assetFeatureVectors.count
+        var processedCount = 0
+        onProgress?(processedCount, totalCount)
         
         for (asset, baseVector) in assetFeatureVectors {
+            if Task.isCancelled {
+                throw CancellationError()
+            }
             guard let assetId = asset.id, !consumed.contains(assetId) else { continue }
             
             var group: [IndexedAsset] = [asset]
@@ -492,13 +531,21 @@ extension AppDatabase {
             if group.count > 1 {
                 groups.append(group)
             }
+
+            processedCount += 1
+            if processedCount % 5 == 0 || processedCount == totalCount {
+                onProgress?(processedCount, totalCount)
+            }
         }
         
         return groups
     }
     
     /// Fetch duplicates using DCT-based pHash with Hamming distance
-    private func fetchPotentialDuplicatesUsingPHashDCT(similarityThreshold: Int) throws -> [[IndexedAsset]] {
+    private func fetchPotentialDuplicatesUsingPHashDCT(
+        similarityThreshold: Int,
+        onProgress: ((Int, Int) -> Void)? = nil
+    ) throws -> [[IndexedAsset]] {
         // Map slider value (0-10) to Hamming distance thresholds
         // pHash is 64 bits, so max distance is 64
         // Lower threshold = stricter matching
@@ -522,8 +569,14 @@ extension AppDatabase {
         
         var groups: [[IndexedAsset]] = []
         var consumed = Set<Int64>()
+        let totalCount = assetsWithPHash.count
+        var processedCount = 0
+        onProgress?(processedCount, totalCount)
         
         for asset in assetsWithPHash {
+            if Task.isCancelled {
+                throw CancellationError()
+            }
             guard let assetId = asset.id, !consumed.contains(assetId),
                   let baseHash = asset.pHashDCT,
                   let baseValue = UInt64(baseHash, radix: 16) else { continue }
@@ -547,6 +600,11 @@ extension AppDatabase {
             
             if group.count > 1 {
                 groups.append(group)
+            }
+
+            processedCount += 1
+            if processedCount % 5 == 0 || processedCount == totalCount {
+                onProgress?(processedCount, totalCount)
             }
         }
         
