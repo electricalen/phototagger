@@ -15,17 +15,17 @@ struct MainTabView: View {
     enum TabItem: String, CaseIterable {
         case inbox = "Inbox"
         case browse = "Browse"
-        case tags = "Tags"
         case cleanup = "Cleanup"
         case capture = "Capture"
+        case settings = "Settings"
         
         var icon: String {
             switch self {
             case .inbox: "tray"
             case .browse: "magnifyingglass"
-            case .tags: "tag"
             case .cleanup: "sparkles"
             case .capture: "camera"
+            case .settings: "gearshape"
             }
         }
         
@@ -33,9 +33,9 @@ struct MainTabView: View {
             switch self {
             case .inbox: "tray.fill"
             case .browse: "magnifyingglass"
-            case .tags: "tag.fill"
             case .cleanup: "sparkles"
             case .capture: "camera.fill"
+            case .settings: "gearshape.fill"
             }
         }
     }
@@ -54,12 +54,6 @@ struct MainTabView: View {
                 Label(TabItem.browse.rawValue, systemImage: TabItem.browse.icon)
             }
             
-            Tab(value: TabItem.tags) {
-                TagsView(appState: appState)
-            } label: {
-                Label(TabItem.tags.rawValue, systemImage: TabItem.tags.icon)
-            }
-            
             Tab(value: TabItem.cleanup) {
                 CleanupView(appState: appState)
             } label: {
@@ -70,6 +64,12 @@ struct MainTabView: View {
                 CaptureView(appState: appState)
             } label: {
                 Label(TabItem.capture.rawValue, systemImage: TabItem.capture.icon)
+            }
+            
+            Tab(value: TabItem.settings) {
+                SettingsView(appState: appState)
+            } label: {
+                Label(TabItem.settings.rawValue, systemImage: TabItem.settings.icon)
             }
         }
         .tint(.blue)

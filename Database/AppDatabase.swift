@@ -141,6 +141,14 @@ final class AppDatabase: Sendable {
             }
         }
 
+        // v5: DCT-based pHash for fast duplicate detection
+        migrator.registerMigration("v5") { db in
+            try db.alter(table: "indexed_assets") { t in
+                t.add(column: "pHashDCT", .text)
+            }
+            try db.create(index: "idx_assets_pHashDCT", on: "indexed_assets", columns: ["pHashDCT"])
+        }
+
         return migrator
     }
 }
@@ -349,6 +357,30 @@ extension AppDatabase {
         }
     }
     
+    /// Fetches assets that are missing DCT-based pHash data
+    func fetchAssetsWithoutPHashDCT(limit: Int) throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .filter(IndexedAsset.Columns.pHashDCT == nil)
+                .filter(IndexedAsset.Columns.mediaType == 1) // Photos only
+                .limit(limit)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Fetches assets that are missing either hash type (for generating both)
+    func fetchAssetsWithoutAnyHash(limit: Int) throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            // Use raw SQL for the OR condition to ensure it works correctly
+            try IndexedAsset.fetchAll(db, sql: """
+                SELECT * FROM indexed_assets
+                WHERE (featurePrintData IS NULL OR pHashDCT IS NULL)
+                AND mediaType = 1
+                LIMIT ?
+                """, arguments: [limit])
+        }
+    }
+    
     /// Fetches all assets that have feature print data for duplicate detection
     func fetchAssetsWithFeaturePrint() throws -> [IndexedAsset] {
         try dbWriter.read { db in
@@ -393,13 +425,22 @@ extension AppDatabase {
         }
     }
     
-    /// Fetches potential duplicates using Vision feature print comparison
+    /// Fetches potential duplicates using the specified algorithm
     /// The similarity threshold slider goes from 0-10:
-    /// - 0-2: Strict (only near-identical, distance ~0.1-0.2)
-    /// - 3-5: Normal (good duplicates, distance ~0.2-0.4)
-    /// - 6-8: Relaxed (similar images, distance ~0.4-0.6)
-    /// - 9-10: Very relaxed (loosely similar, distance ~0.6-0.8)
-    func fetchPotentialDuplicates(similarityThreshold: Int) throws -> [[IndexedAsset]] {
+    /// - 0-2: Strict (only near-identical)
+    /// - 3-5: Normal (recommended)
+    /// - 6-8: Relaxed (more matches, some false positives)
+    /// - 9-10: Very relaxed (may match different images)
+    func fetchPotentialDuplicates(similarityThreshold: Int, algorithm: String = "visionPrint") throws -> [[IndexedAsset]] {
+        if algorithm == "pHash" {
+            return try fetchPotentialDuplicatesUsingPHashDCT(similarityThreshold: similarityThreshold)
+        } else {
+            return try fetchPotentialDuplicatesUsingVisionPrint(similarityThreshold: similarityThreshold)
+        }
+    }
+    
+    /// Fetch duplicates using Vision feature prints with cosine distance
+    private func fetchPotentialDuplicatesUsingVisionPrint(similarityThreshold: Int) throws -> [[IndexedAsset]] {
         // Map slider value (0-10) to distance thresholds
         // Based on observed distances: similar images are ~0.3-0.5, different images are ~1.0+
         let maxDistance: Float
@@ -454,6 +495,77 @@ extension AppDatabase {
         }
         
         return groups
+    }
+    
+    /// Fetch duplicates using DCT-based pHash with Hamming distance
+    private func fetchPotentialDuplicatesUsingPHashDCT(similarityThreshold: Int) throws -> [[IndexedAsset]] {
+        // Map slider value (0-10) to Hamming distance thresholds
+        // pHash is 64 bits, so max distance is 64
+        // Lower threshold = stricter matching
+        let maxHammingDistance: Int
+        switch similarityThreshold {
+        case 0: maxHammingDistance = 0     // Exact match only
+        case 1: maxHammingDistance = 2     // 2 bits difference
+        case 2: maxHammingDistance = 4     // Strict
+        case 3: maxHammingDistance = 6
+        case 4: maxHammingDistance = 8     // Normal
+        case 5: maxHammingDistance = 10
+        case 6: maxHammingDistance = 12    // Relaxed
+        case 7: maxHammingDistance = 14
+        case 8: maxHammingDistance = 16
+        case 9: maxHammingDistance = 20    // Very relaxed
+        default: maxHammingDistance = 24
+        }
+        
+        let assetsWithPHash = try fetchAssetsWithPHashDCT()
+        print("[AppDatabase] pHash: Found \(assetsWithPHash.count) assets with pHashDCT, maxHammingDistance: \(maxHammingDistance)")
+        
+        var groups: [[IndexedAsset]] = []
+        var consumed = Set<Int64>()
+        
+        for asset in assetsWithPHash {
+            guard let assetId = asset.id, !consumed.contains(assetId),
+                  let baseHash = asset.pHashDCT,
+                  let baseValue = UInt64(baseHash, radix: 16) else { continue }
+            
+            var group: [IndexedAsset] = [asset]
+            consumed.insert(assetId)
+            
+            for candidate in assetsWithPHash {
+                guard let candidateId = candidate.id, !consumed.contains(candidateId),
+                      let candidateHash = candidate.pHashDCT,
+                      let candidateValue = UInt64(candidateHash, radix: 16) else { continue }
+                
+                // Compute Hamming distance (number of differing bits)
+                let distance = hammingDistance(baseValue, candidateValue)
+                
+                if distance <= maxHammingDistance {
+                    group.append(candidate)
+                    consumed.insert(candidateId)
+                }
+            }
+            
+            if group.count > 1 {
+                groups.append(group)
+            }
+        }
+        
+        return groups
+    }
+    
+    /// Fetches all assets that have DCT-based pHash data for duplicate detection
+    func fetchAssetsWithPHashDCT() throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .filter(IndexedAsset.Columns.pHashDCT != nil)
+                .order(IndexedAsset.Columns.creationDate)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Compute Hamming distance between two 64-bit values (number of differing bits)
+    private func hammingDistance(_ a: UInt64, _ b: UInt64) -> Int {
+        return (a ^ b).nonzeroBitCount
     }
     
     /// Parse feature print data into float array

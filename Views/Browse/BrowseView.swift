@@ -19,6 +19,7 @@ struct BrowseView: View {
     @State private var isLoading = false
     @State private var selectedAsset: IndexedAsset?
     @State private var showingTagSheet = false
+    @State private var showingAllTags = false
     @State private var matchingTags: [Tag] = []
     @State private var selectedTags: [Tag] = []
     @State private var searchTask: Task<Void, Never>?
@@ -103,6 +104,18 @@ struct BrowseView: View {
                     Task { await performSearch() }
                 })
             }
+            .sheet(isPresented: $showingAllTags) {
+                NavigationStack {
+                    TagsView(appState: appState)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("Done") {
+                                    showingAllTags = false
+                                }
+                            }
+                        }
+                }
+            }
             .task {
                 await appState.refreshTags()
             }
@@ -170,6 +183,14 @@ struct BrowseView: View {
     
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                showingAllTags = true
+            } label: {
+                Label("All Tags", systemImage: "tag")
+            }
+        }
+        
         ToolbarItem(placement: .topBarTrailing) {
             if appState.isInSelectionMode {
                 Button("Select All") {

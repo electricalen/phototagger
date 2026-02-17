@@ -64,9 +64,12 @@ struct DuplicatesView: View {
                             .disabled(!canDelete)
                     }
                     
-                    SimilarityThresholdControl(value: $appState.duplicateSimilarityThreshold)
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
+                    SensitivityIndicator(
+                        threshold: appState.duplicateSimilarityThreshold,
+                        algorithm: appState.duplicateHashAlgorithm
+                    )
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
                     
                     if duplicateGroups.isEmpty {
                         ContentUnavailableView(
@@ -104,7 +107,7 @@ struct DuplicatesView: View {
         .navigationTitle("Duplicates")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if isGeneratingHashes {
+                if isLoading || isGeneratingHashes {
                     ProgressView()
                 } else {
                     Button("Rescan") {
@@ -196,36 +199,48 @@ struct DuplicatesView: View {
     }
     
     private func scan() async {
+        print("[DuplicatesView] Starting scan with algorithm: \(appState.duplicateHashAlgorithm.rawValue)")
         isLoading = true
         duplicateGroups = [] // Clear previous results
         checkedAssetIds = [] // Clear selections
         
         // Generate feature prints for any new assets
         isGeneratingHashes = true
-        try? await appState.indexingService.generateHashes(limit: 500)
+        do {
+            try await appState.indexingService.generateHashes(limit: 500)
+        } catch {
+            print("[DuplicatesView] Error generating hashes: \(error)")
+        }
         isGeneratingHashes = false
         
-        // Find duplicates
+        // Find duplicates using the selected algorithm
         do {
             let threshold = Int(appState.duplicateSimilarityThreshold)
-            duplicateGroups = try appState.database.fetchPotentialDuplicates(similarityThreshold: threshold)
+            let algorithm = appState.duplicateHashAlgorithm.rawValue
+            print("[DuplicatesView] Fetching duplicates with threshold: \(threshold), algorithm: \(algorithm)")
+            duplicateGroups = try appState.database.fetchPotentialDuplicates(
+                similarityThreshold: threshold,
+                algorithm: algorithm
+            )
+            print("[DuplicatesView] Found \(duplicateGroups.count) duplicate groups")
         } catch {
-            print("Error fetching duplicates: \(error)")
+            print("[DuplicatesView] Error fetching duplicates: \(error)")
         }
         
         isLoading = false
     }
 }
 
-// MARK: - Similarity Threshold Control
+// MARK: - Sensitivity Indicator
 
-private struct SimilarityThresholdControl: View {
-    @Binding var value: Double
+private struct SensitivityIndicator: View {
+    let threshold: Double
+    let algorithm: AppState.HashAlgorithm
     
     private var sensitivityLabel: String {
-        switch Int(value) {
+        switch Int(threshold) {
         case 0...2:
-            return "Strict (near-identical)"
+            return "Strict"
         case 3...5:
             return "Normal"
         case 6...8:
@@ -234,29 +249,55 @@ private struct SimilarityThresholdControl: View {
             return "Very relaxed"
         }
     }
+    
+    private var sensitivityColor: Color {
+        switch Int(threshold) {
+        case 0...2:
+            return .green
+        case 3...5:
+            return .blue
+        case 6...8:
+            return .orange
+        default:
+            return .red
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading) {
-            HStack {
-                Text("Similarity Sensitivity")
-                Spacer()
-                Text(sensitivityLabel)
-                    .font(.subheadline)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(sensitivityColor)
+                        .frame(width: 8, height: 8)
+                    Text("\(algorithm.shortName) · \(sensitivityLabel)")
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                }
+                
+                Text("Threshold: \(Int(threshold))")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
-
-            Slider(value: $value, in: 0...10, step: 1)
-
-            Text("Lower values find only near-identical images. Higher values find images that look similar but may have differences.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            
+            Spacer()
+            
+            HStack(spacing: 4) {
+                Text("Adjust in Settings")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
         }
-        .padding()
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(.rect(cornerRadius: 12))
+        .clipShape(.rect(cornerRadius: 10))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Similarity sensitivity")
-        .accessibilityValue(sensitivityLabel)
+        .accessibilityLabel("\(algorithm.shortName) sensitivity: \(sensitivityLabel), threshold \(Int(threshold)). Adjust in Settings.")
     }
 }
 

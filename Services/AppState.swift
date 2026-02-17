@@ -44,6 +44,42 @@ final class AppState {
         }
     }
     
+    /// The hash algorithm to use for duplicate detection
+    var duplicateHashAlgorithm: HashAlgorithm {
+        didSet {
+            UserDefaults.standard.set(duplicateHashAlgorithm.rawValue, forKey: "duplicateHashAlgorithm")
+        }
+    }
+    
+    /// Hash algorithm options for duplicate detection
+    enum HashAlgorithm: String, CaseIterable, Sendable {
+        case visionPrint = "visionPrint"
+        case pHash = "pHash"
+        
+        var displayName: String {
+            switch self {
+            case .visionPrint: return "Vision Feature Print"
+            case .pHash: return "Perceptual Hash (pHash)"
+            }
+        }
+        
+        var shortName: String {
+            switch self {
+            case .visionPrint: return "Vision"
+            case .pHash: return "pHash"
+            }
+        }
+        
+        var description: String {
+            switch self {
+            case .visionPrint:
+                return "Uses Apple's Vision framework to generate feature prints based on image content. Best for finding visually similar images even with different crops or filters."
+            case .pHash:
+                return "Classic perceptual hash using DCT (Discrete Cosine Transform). Faster and robust against resizing, compression, and minor edits."
+            }
+        }
+    }
+    
     enum AccessMode: String, Sendable {
         case full = "full"
         case selective = "selective"
@@ -103,11 +139,13 @@ final class AppState {
         let storedAccessMode = UserDefaults.standard.string(forKey: "accessMode") ?? "full"
         let storedLastIndexDate = UserDefaults.standard.object(forKey: "lastIndexDate") as? Date
         let storedSimilarityThreshold = UserDefaults.standard.object(forKey: "duplicateSimilarityThreshold") as? Double
+        let storedHashAlgorithm = UserDefaults.standard.string(forKey: "duplicateHashAlgorithm")
         
         self.hasCompletedOnboarding = storedHasCompletedOnboarding
         self.accessMode = AccessMode(rawValue: storedAccessMode) ?? .full
         self.lastIndexDate = storedLastIndexDate
         self.duplicateSimilarityThreshold = storedSimilarityThreshold ?? 3
+        self.duplicateHashAlgorithm = HashAlgorithm(rawValue: storedHashAlgorithm ?? "") ?? .visionPrint
         // Default threshold: 3 = "Normal" for Vision-based detection
         
         // Initialize database

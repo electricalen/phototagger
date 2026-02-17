@@ -187,22 +187,162 @@ final class IndexingService {
     
     /// Generate perceptual hashes for assets that don't have one (legacy, kept for compatibility)
     func generateHashes(limit: Int = 100) async throws {
-        // Now generates Vision feature prints instead of simple hashes
+        // Generates both Vision feature prints and DCT-based pHash
         try await generateFeaturePrints(limit: limit)
     }
     
-    /// Generate Vision feature prints for accurate duplicate detection
+    /// Generate Vision feature prints and pHash for accurate duplicate detection
+    /// This method generates BOTH hash types for each asset that's missing either one
     func generateFeaturePrints(limit: Int = 100) async throws {
-        let assetsWithoutFeaturePrint = try database.fetchAssetsWithoutFeaturePrint(limit: limit)
+        // Fetch assets missing any hash type (Vision OR pHash)
+        let assetsNeedingHashes = try database.fetchAssetsWithoutAnyHash(limit: limit)
         
-        for var asset in assetsWithoutFeaturePrint {
+        print("[IndexingService] Found \(assetsNeedingHashes.count) assets needing hash generation")
+        
+        var processedCount = 0
+        for var asset in assetsNeedingHashes {
             if let phAsset = photoLibrary.fetchAsset(identifier: asset.localIdentifier),
-               let image = await requestImageForFeaturePrint(asset: phAsset),
-               let featurePrintData = await generateFeaturePrint(for: image) {
-                asset.featurePrintData = featurePrintData
-                try database.saveAsset(&asset)
+               let image = await requestImageForFeaturePrint(asset: phAsset) {
+                
+                var updated = false
+                
+                // Generate Vision feature print if missing
+                if asset.featurePrintData == nil {
+                    if let featurePrintData = await generateFeaturePrint(for: image) {
+                        asset.featurePrintData = featurePrintData
+                        updated = true
+                    }
+                }
+                
+                // Generate DCT-based pHash if missing
+                if asset.pHashDCT == nil {
+                    if let pHash = generatePHashDCT(for: image) {
+                        asset.pHashDCT = pHash
+                        updated = true
+                    }
+                }
+                
+                if updated {
+                    try database.saveAsset(&asset)
+                    processedCount += 1
+                }
             }
         }
+        
+        print("[IndexingService] Generated hashes for \(processedCount) assets")
+    }
+    
+    // MARK: - pHash (Perceptual Hash via DCT) Implementation
+    
+    /// Generate a 64-bit perceptual hash using Discrete Cosine Transform (DCT)
+    /// This is the classic pHash algorithm that's robust against resizing, compression, and minor edits
+    private func generatePHashDCT(for image: UIImage) -> String? {
+        guard let cgImage = image.cgImage else { return nil }
+        
+        // Step 1: Resize to 32x32 grayscale
+        let size = 32
+        let colorSpace = CGColorSpaceCreateDeviceGray()
+        var pixels = [UInt8](repeating: 0, count: size * size)
+        
+        guard let context = CGContext(
+            data: &pixels,
+            width: size,
+            height: size,
+            bitsPerComponent: 8,
+            bytesPerRow: size,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ) else { return nil }
+        
+        context.interpolationQuality = .high
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: size, height: size))
+        
+        // Step 2: Convert to Double array for DCT
+        var matrix = [[Double]](repeating: [Double](repeating: 0, count: size), count: size)
+        for y in 0..<size {
+            for x in 0..<size {
+                matrix[y][x] = Double(pixels[y * size + x])
+            }
+        }
+        
+        // Step 3: Apply 2D DCT
+        let dctMatrix = dct2D(matrix)
+        
+        // Step 4: Extract top-left 8x8 (low frequencies only, excluding DC component)
+        var lowFreq = [Double]()
+        for y in 0..<8 {
+            for x in 0..<8 {
+                if y == 0 && x == 0 { continue } // Skip DC component
+                lowFreq.append(dctMatrix[y][x])
+            }
+        }
+        
+        // Step 5: Calculate median of low frequency values
+        let sorted = lowFreq.sorted()
+        let median = sorted[sorted.count / 2]
+        
+        // Step 6: Generate hash: 1 if above median, 0 if below
+        var hash: UInt64 = 0
+        var bitPosition = 0
+        for y in 0..<8 {
+            for x in 0..<8 {
+                if y == 0 && x == 0 { continue } // Skip DC component
+                if dctMatrix[y][x] > median {
+                    hash |= (1 << bitPosition)
+                }
+                bitPosition += 1
+                if bitPosition >= 64 { break }
+            }
+            if bitPosition >= 64 { break }
+        }
+        
+        // Return as 16-character hex string (64 bits = 16 hex digits)
+        return String(format: "%016llx", hash)
+    }
+    
+    /// Apply 2D Discrete Cosine Transform to a matrix
+    private func dct2D(_ matrix: [[Double]]) -> [[Double]] {
+        let n = matrix.count
+        var result = [[Double]](repeating: [Double](repeating: 0, count: n), count: n)
+        
+        // Apply 1D DCT to rows
+        var temp = [[Double]](repeating: [Double](repeating: 0, count: n), count: n)
+        for i in 0..<n {
+            temp[i] = dct1D(matrix[i])
+        }
+        
+        // Apply 1D DCT to columns
+        for j in 0..<n {
+            var column = [Double](repeating: 0, count: n)
+            for i in 0..<n {
+                column[i] = temp[i][j]
+            }
+            let dctColumn = dct1D(column)
+            for i in 0..<n {
+                result[i][j] = dctColumn[i]
+            }
+        }
+        
+        return result
+    }
+    
+    /// Apply 1D Discrete Cosine Transform to an array
+    private func dct1D(_ input: [Double]) -> [Double] {
+        let n = input.count
+        var output = [Double](repeating: 0, count: n)
+        let factor = Double.pi / Double(n)
+        
+        for k in 0..<n {
+            var sum = 0.0
+            for i in 0..<n {
+                sum += input[i] * cos(factor * (Double(i) + 0.5) * Double(k))
+            }
+            // Apply normalization
+            let alpha = k == 0 ? sqrt(1.0 / Double(n)) : sqrt(2.0 / Double(n))
+            output[k] = alpha * sum
+        }
+        
+        return output
     }
     
     /// Request a high-quality image specifically for feature print generation

@@ -49,6 +49,8 @@
 		878AD7502F44CE50007B1C90 /* ColorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD74F2F44CE50007B1C90 /* ColorExtension.swift */; };
 		878AD7522F44CE9F007B1C90 /* InboxSprintComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7512F44CE9F007B1C90 /* InboxSprintComponents.swift */; };
 		878AD7542F44CECD007B1C90 /* BrowseViewComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7532F44CECD007B1C90 /* BrowseViewComponents.swift */; };
+		878AD7572F44D56C007B1C90 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7562F44D56C007B1C90 /* SettingsView.swift */; };
+		878AD7592F44D5A9007B1C90 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7582F44D5A9007B1C90 /* AboutView.swift */; };
 		8794CBA02F43856500FB78D7 /* CLAUDE.md in Resources */ = {isa = PBXBuildFile; fileRef = 8794CB9F2F43856500FB78D7 /* CLAUDE.md */; };
 		8794CBA22F43859B00FB78D7 /* Journal.md in Resources */ = {isa = PBXBuildFile; fileRef = 8794CBA12F43859B00FB78D7 /* Journal.md */; };
 		8794CBA52F4386A300FB78D7 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 8794CBA42F4386A300FB78D7 /* GRDB */; };
@@ -83,6 +85,8 @@
 		878AD74F2F44CE50007B1C90 /* ColorExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorExtension.swift; sourceTree = "<group>"; };
 		878AD7512F44CE9F007B1C90 /* InboxSprintComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxSprintComponents.swift; sourceTree = "<group>"; };
 		878AD7532F44CECD007B1C90 /* BrowseViewComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowseViewComponents.swift; sourceTree = "<group>"; };
+		878AD7562F44D56C007B1C90 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		878AD7582F44D5A9007B1C90 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		8794CB8C2F4382B100FB78D7 /* AssetType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetType.swift; sourceTree = "<group>"; };
 		8794CB8D2F4382B100FB78D7 /* Tag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tag.swift; sourceTree = "<group>"; };
 		8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexedAsset.swift; sourceTree = "<group>"; };
@@ -144,6 +148,15 @@
 			path = Browse;
 			sourceTree = "<group>";
 		};
+		878AD7552F44D561007B1C90 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				878AD7562F44D56C007B1C90 /* SettingsView.swift */,
+				878AD7582F44D5A9007B1C90 /* AboutView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
 		8794CB822F43828300FB78D7 /* Models */ = {
 			isa = PBXGroup;
 			children = (
@@ -189,6 +202,7 @@
 				8794CB972F43838000FB78D7 /* MainTabView.swift */,
 				878AD7252F438F5D007B1C90 /* Inbox */,
 				878AD7262F438F5E007B1C90 /* Browse */,
+				878AD7552F44D561007B1C90 /* Settings */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -395,11 +409,13 @@
 				878AD7202F438990007B1C90 /* CaptureView.swift in Sources */,
 				878AD7462F44CDDA007B1C90 /* TagDetailSheet.swift in Sources */,
 				878AD7362F44CBA3007B1C90 /* DuplicatesView.swift in Sources */,
+				878AD7572F44D56C007B1C90 /* SettingsView.swift in Sources */,
 				878AD7212F438990007B1C90 /* OnboardingView.swift in Sources */,
 				878AD73C2F44CBEC007B1C90 /* UntaggedView.swift in Sources */,
 				878AD7222F438990007B1C90 /* PhotoGridItem.swift in Sources */,
 				878AD7302F43940C007B1C90 /* InboxSprintView.swift in Sources */,
 				878AD7232F438990007B1C90 /* QuickTagSheet.swift in Sources */,
+				878AD7592F44D5A9007B1C90 /* AboutView.swift in Sources */,
 				878AD7502F44CE50007B1C90 /* ColorExtension.swift in Sources */,
 				878AD74E2F44CE49007B1C90 /* TagChip.swift in Sources */,
 				878AD73E2F44CD83007B1C90 /* TagPickerSheet.swift in Sources */,
