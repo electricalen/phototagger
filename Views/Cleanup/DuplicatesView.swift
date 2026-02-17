@@ -136,9 +136,6 @@ struct DuplicatesView: View {
         .task {
             await scan()
         }
-        .onChange(of: appState.duplicateSimilarityThreshold) {
-            Task { await scan() }
-        }
     }
     
     private var deleteUncheckedButton: some View {
@@ -200,15 +197,18 @@ struct DuplicatesView: View {
     
     private func scan() async {
         isLoading = true
+        duplicateGroups = [] // Clear previous results
+        checkedAssetIds = [] // Clear selections
         
-        // First generate hashes if needed
+        // Generate feature prints for any new assets
         isGeneratingHashes = true
         try? await appState.indexingService.generateHashes(limit: 500)
         isGeneratingHashes = false
         
-        // Then find duplicates
+        // Find duplicates
         do {
-            duplicateGroups = try appState.database.fetchPotentialDuplicates(similarityThreshold: Int(appState.duplicateSimilarityThreshold))
+            let threshold = Int(appState.duplicateSimilarityThreshold)
+            duplicateGroups = try appState.database.fetchPotentialDuplicates(similarityThreshold: threshold)
         } catch {
             print("Error fetching duplicates: \(error)")
         }
@@ -221,20 +221,33 @@ struct DuplicatesView: View {
 
 private struct SimilarityThresholdControl: View {
     @Binding var value: Double
+    
+    private var sensitivityLabel: String {
+        switch Int(value) {
+        case 0...2:
+            return "Strict (near-identical)"
+        case 3...5:
+            return "Normal"
+        case 6...8:
+            return "Relaxed"
+        default:
+            return "Very relaxed"
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading) {
             HStack {
-                Text("Similarity Threshold")
+                Text("Similarity Sensitivity")
                 Spacer()
-                Text("\(Int(value))")
+                Text(sensitivityLabel)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
 
-            Slider(value: $value, in: 0...16, step: 1)
+            Slider(value: $value, in: 0...10, step: 1)
 
-            Text("Lower values find near-identical images. Higher values include more loosely similar photos.")
+            Text("Lower values find only near-identical images. Higher values find images that look similar but may have differences.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -242,8 +255,8 @@ private struct SimilarityThresholdControl: View {
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(.rect(cornerRadius: 12))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Similarity threshold")
-        .accessibilityValue("\(Int(value))")
+        .accessibilityLabel("Similarity sensitivity")
+        .accessibilityValue(sensitivityLabel)
     }
 }
 

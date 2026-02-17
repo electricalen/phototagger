@@ -8,7 +8,7 @@
 import Foundation
 import Photos
 import UIKit
-import CryptoKit
+import Vision
 
 /// Service responsible for indexing photos from the system library into our database
 @MainActor
@@ -183,70 +183,108 @@ final class IndexingService {
         }
     }
     
-    // MARK: - Perceptual Hash Generation
+    // MARK: - Vision Feature Print Generation
     
-    /// Generate perceptual hashes for assets that don't have one
+    /// Generate perceptual hashes for assets that don't have one (legacy, kept for compatibility)
     func generateHashes(limit: Int = 100) async throws {
-        let assetsWithoutHash = try database.fetchAssetsWithoutHash(limit: limit)
+        // Now generates Vision feature prints instead of simple hashes
+        try await generateFeaturePrints(limit: limit)
+    }
+    
+    /// Generate Vision feature prints for accurate duplicate detection
+    func generateFeaturePrints(limit: Int = 100) async throws {
+        let assetsWithoutFeaturePrint = try database.fetchAssetsWithoutFeaturePrint(limit: limit)
         
-        for var asset in assetsWithoutHash {
+        for var asset in assetsWithoutFeaturePrint {
             if let phAsset = photoLibrary.fetchAsset(identifier: asset.localIdentifier),
-               let image = await photoLibrary.requestThumbnail(for: phAsset, targetSize: CGSize(width: 64, height: 64)),
-               let hash = generatePerceptualHash(for: image) {
-                asset.perceptualHash = hash
+               let image = await requestImageForFeaturePrint(asset: phAsset),
+               let featurePrintData = await generateFeaturePrint(for: image) {
+                asset.featurePrintData = featurePrintData
                 try database.saveAsset(&asset)
             }
         }
     }
     
-    /// Generate a simple perceptual hash from an image
-    private func generatePerceptualHash(for image: UIImage) -> String? {
+    /// Request a high-quality image specifically for feature print generation
+    /// Uses synchronous delivery mode to ensure we get the actual image, not a placeholder
+    private func requestImageForFeaturePrint(asset: PHAsset) async -> UIImage? {
+        await withCheckedContinuation { continuation in
+            let options = PHImageRequestOptions()
+            options.deliveryMode = .highQualityFormat
+            options.isNetworkAccessAllowed = true
+            options.isSynchronous = false
+            options.resizeMode = .fast
+            
+            // Request a reasonable size for feature print (not too small, not full resolution)
+            let targetSize = CGSize(width: 512, height: 512)
+            
+            var hasResumed = false
+            PHImageManager.default().requestImage(
+                for: asset,
+                targetSize: targetSize,
+                contentMode: .aspectFit,
+                options: options
+            ) { image, info in
+                // Ensure we only resume once
+                guard !hasResumed else { return }
+                hasResumed = true
+                
+                let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
+                let error = info?[PHImageErrorKey] as? Error
+                
+                if let error = error {
+                    print("  Image request error: \(error)")
+                }
+                
+                // Accept the image even if degraded, as long as we have something
+                continuation.resume(returning: image)
+            }
+        }
+    }
+    
+    /// Generate a Vision feature print from an image
+    /// Returns serialized feature print data that can be stored and compared later
+    private func generateFeaturePrint(for image: UIImage) async -> Data? {
+        guard let (data, _) = await generateFeaturePrintWithObservation(for: image) else {
+            return nil
+        }
+        return data
+    }
+    
+    /// Generate a Vision feature print, returning both the serialized data and the observation
+    private func generateFeaturePrintWithObservation(for image: UIImage) async -> (Data, VNFeaturePrintObservation)? {
         guard let cgImage = image.cgImage else { return nil }
         
-        // Resize to 8x8 grayscale
-        let size = CGSize(width: 8, height: 8)
-        UIGraphicsBeginImageContextWithOptions(size, true, 1.0)
-        defer { UIGraphicsEndImageContext() }
+        let request = VNGenerateImageFeaturePrintRequest()
+        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
         
-        guard let context = UIGraphicsGetCurrentContext() else { return nil }
-        
-        context.draw(cgImage, in: CGRect(origin: .zero, size: size))
-        
-        guard let resizedImage = UIGraphicsGetImageFromCurrentImageContext(),
-              let resizedCGImage = resizedImage.cgImage else { return nil }
-        
-        // Get pixel data
-        guard let dataProvider = resizedCGImage.dataProvider,
-              let data = dataProvider.data,
-              let bytes = CFDataGetBytePtr(data) else { return nil }
-        
-        let bytesPerPixel = resizedCGImage.bitsPerPixel / 8
-        let bytesPerRow = resizedCGImage.bytesPerRow
-        
-        var pixels: [UInt8] = []
-        for y in 0..<8 {
-            for x in 0..<8 {
-                let offset = y * bytesPerRow + x * bytesPerPixel
-                // Convert to grayscale using luminance
-                let r = Double(bytes[offset])
-                let g = Double(bytes[offset + 1])
-                let b = Double(bytes[offset + 2])
-                let gray = UInt8(0.299 * r + 0.587 * g + 0.114 * b)
-                pixels.append(gray)
+        do {
+            try handler.perform([request])
+            
+            guard let featurePrint = request.results?.first else {
+                print("  No feature print result")
+                return nil
             }
+            
+            // Store the raw feature print data directly
+            // The featurePrint.data property contains the actual feature vector
+            // We also need to store the element type and count for reconstruction
+            let elementType = featurePrint.elementType.rawValue
+            let elementCount = featurePrint.elementCount
+            let rawData = featurePrint.data
+            
+            // Create a simple format: [elementType (4 bytes)][elementCount (4 bytes)][raw data]
+            var serialized = Data()
+            var type = UInt32(elementType)
+            var count = UInt32(elementCount)
+            serialized.append(Data(bytes: &type, count: 4))
+            serialized.append(Data(bytes: &count, count: 4))
+            serialized.append(rawData)
+            
+            return (serialized, featurePrint)
+        } catch {
+            print("Failed to generate feature print: \(error)")
+            return nil
         }
-        
-        // Calculate average
-        let average = pixels.reduce(0, { $0 + Int($1) }) / pixels.count
-        
-        // Generate hash: 1 if pixel > average, 0 otherwise
-        var hash: UInt64 = 0
-        for (index, pixel) in pixels.enumerated() {
-            if pixel > UInt8(average) {
-                hash |= (1 << index)
-            }
-        }
-        
-        return String(hash, radix: 16)
     }
 }

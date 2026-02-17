@@ -23,6 +23,8 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
     var assetType: AssetType
     var fileSize: Int64?
     var perceptualHash: String?
+    /// Vision framework feature print data for accurate duplicate detection
+    var featurePrintData: Data?
     var indexedAt: Date
     var needsReindex: Bool
     
@@ -39,6 +41,7 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
         assetType: AssetType = .general,
         fileSize: Int64? = nil,
         perceptualHash: String? = nil,
+        featurePrintData: Data? = nil,
         indexedAt: Date = Date(),
         needsReindex: Bool = false
     ) {
@@ -54,6 +57,7 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
         self.assetType = assetType
         self.fileSize = fileSize
         self.perceptualHash = perceptualHash
+        self.featurePrintData = featurePrintData
         self.indexedAt = indexedAt
         self.needsReindex = needsReindex
     }
@@ -92,6 +96,7 @@ extension IndexedAsset: FetchableRecord, PersistableRecord {
         static let assetType = Column(CodingKeys.assetType)
         static let fileSize = Column(CodingKeys.fileSize)
         static let perceptualHash = Column(CodingKeys.perceptualHash)
+        static let featurePrintData = Column(CodingKeys.featurePrintData)
         static let indexedAt = Column(CodingKeys.indexedAt)
         static let needsReindex = Column(CodingKeys.needsReindex)
     }

@@ -7,6 +7,7 @@
 
 import Foundation
 import GRDB
+import Vision
 
 /// The application's database manager
 /// Handles all database operations with GRDB for high performance tagging
@@ -131,6 +132,13 @@ final class AppDatabase: Sendable {
 
             try db.create(index: "idx_tag_usage_tagId", on: "tag_usage", columns: ["tagId"])
             try db.create(index: "idx_tag_usage_count", on: "tag_usage", columns: ["usageCount"])
+        }
+
+        // v4: Vision feature print data for accurate duplicate detection
+        migrator.registerMigration("v4") { db in
+            try db.alter(table: "indexed_assets") { t in
+                t.add(column: "featurePrintData", .blob)
+            }
         }
 
         return migrator
@@ -330,6 +338,34 @@ extension AppDatabase {
         }
     }
     
+    /// Fetches assets that are missing Vision feature print data
+    func fetchAssetsWithoutFeaturePrint(limit: Int) throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .filter(IndexedAsset.Columns.featurePrintData == nil)
+                .filter(IndexedAsset.Columns.mediaType == 1) // Photos only
+                .limit(limit)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Fetches all assets that have feature print data for duplicate detection
+    func fetchAssetsWithFeaturePrint() throws -> [IndexedAsset] {
+        try dbWriter.read { db in
+            try IndexedAsset
+                .filter(IndexedAsset.Columns.featurePrintData != nil)
+                .order(IndexedAsset.Columns.creationDate)
+                .fetchAll(db)
+        }
+    }
+    
+    /// Clears all feature print data to force regeneration
+    func clearAllFeaturePrints() throws {
+        try dbWriter.write { db in
+            try db.execute(sql: "UPDATE indexed_assets SET featurePrintData = NULL")
+        }
+    }
+    
     /// Saves an indexed asset (insert or update)
     @discardableResult
     func saveAsset(_ asset: inout IndexedAsset) throws -> IndexedAsset {
@@ -357,53 +393,117 @@ extension AppDatabase {
         }
     }
     
-    /// Fetches potential duplicates (perceptual-hash similarity)
+    /// Fetches potential duplicates using Vision feature print comparison
+    /// The similarity threshold slider goes from 0-10:
+    /// - 0-2: Strict (only near-identical, distance ~0.1-0.2)
+    /// - 3-5: Normal (good duplicates, distance ~0.2-0.4)
+    /// - 6-8: Relaxed (similar images, distance ~0.4-0.6)
+    /// - 9-10: Very relaxed (loosely similar, distance ~0.6-0.8)
     func fetchPotentialDuplicates(similarityThreshold: Int) throws -> [[IndexedAsset]] {
-        try dbWriter.read { db in
-            let assetsWithHash = try IndexedAsset
-                .filter(IndexedAsset.Columns.perceptualHash != nil)
-                .order(IndexedAsset.Columns.creationDate)
-                .fetchAll(db)
-
-            let threshold = max(0, similarityThreshold)
-
-            var groups: [[IndexedAsset]] = []
-            var consumed = Set<Int64>()
-
-            for asset in assetsWithHash {
-                guard let assetId = asset.id, !consumed.contains(assetId) else { continue }
-                guard let baseHash = parsePerceptualHash(asset.perceptualHash) else { continue }
-
-                var group: [IndexedAsset] = [asset]
-                consumed.insert(assetId)
-
-                for candidate in assetsWithHash {
-                    guard let candidateId = candidate.id, !consumed.contains(candidateId) else { continue }
-                    guard let candidateHash = parsePerceptualHash(candidate.perceptualHash) else { continue }
-
-                    let distance = hammingDistance(baseHash, candidateHash)
-                    if distance <= threshold {
-                        group.append(candidate)
-                        consumed.insert(candidateId)
-                    }
-                }
-
-                if group.count > 1 {
-                    groups.append(group)
+        // Map slider value (0-10) to distance thresholds
+        // Based on observed distances: similar images are ~0.3-0.5, different images are ~1.0+
+        let maxDistance: Float
+        switch similarityThreshold {
+        case 0: maxDistance = 0.10     // Very strict - nearly identical only
+        case 1: maxDistance = 0.15
+        case 2: maxDistance = 0.20     // Strict
+        case 3: maxDistance = 0.25
+        case 4: maxDistance = 0.30     // Normal
+        case 5: maxDistance = 0.35
+        case 6: maxDistance = 0.45     // Relaxed
+        case 7: maxDistance = 0.55
+        case 8: maxDistance = 0.65
+        case 9: maxDistance = 0.80     // Very relaxed
+        default: maxDistance = 1.0
+        }
+        
+        let assetsWithFeaturePrint = try fetchAssetsWithFeaturePrint()
+        
+        // Parse raw feature print data
+        var assetFeatureVectors: [(IndexedAsset, [Float])] = []
+        for asset in assetsWithFeaturePrint {
+            if let floats = parseFeaturePrintData(asset.featurePrintData) {
+                assetFeatureVectors.append((asset, floats))
+            }
+        }
+        
+        var groups: [[IndexedAsset]] = []
+        var consumed = Set<Int64>()
+        
+        for (asset, baseVector) in assetFeatureVectors {
+            guard let assetId = asset.id, !consumed.contains(assetId) else { continue }
+            
+            var group: [IndexedAsset] = [asset]
+            consumed.insert(assetId)
+            
+            for (candidate, candidateVector) in assetFeatureVectors {
+                guard let candidateId = candidate.id, !consumed.contains(candidateId) else { continue }
+                
+                // Compute cosine distance between feature vectors
+                let distance = cosineDistance(baseVector, candidateVector)
+                
+                if distance <= maxDistance {
+                    group.append(candidate)
+                    consumed.insert(candidateId)
                 }
             }
-
-            return groups
+            
+            if group.count > 1 {
+                groups.append(group)
+            }
         }
+        
+        return groups
     }
-
-    private func parsePerceptualHash(_ hash: String?) -> UInt64? {
-        guard let hash, !hash.isEmpty else { return nil }
-        return UInt64(hash, radix: 16)
+    
+    /// Parse feature print data into float array
+    /// Format: [elementType (4 bytes)][elementCount (4 bytes)][raw float data]
+    private func parseFeaturePrintData(_ data: Data?) -> [Float]? {
+        guard let data, data.count > 8 else { return nil }
+        
+        // Read header
+        let elementCount = data.withUnsafeBytes { ptr -> Int in
+            // Skip first 4 bytes (element type), read next 4 bytes (count)
+            let countPtr = ptr.baseAddress!.advanced(by: 4).assumingMemoryBound(to: UInt32.self)
+            return Int(countPtr.pointee)
+        }
+        
+        guard elementCount > 0 && data.count >= 8 + elementCount * 4 else { return nil }
+        
+        // Extract float data
+        let floatData = data.dropFirst(8)
+        var floats = [Float](repeating: 0, count: elementCount)
+        floatData.withUnsafeBytes { ptr in
+            let floatPtr = ptr.bindMemory(to: Float.self)
+            for i in 0..<elementCount {
+                floats[i] = floatPtr[i]
+            }
+        }
+        
+        return floats
     }
-
-    private func hammingDistance(_ lhs: UInt64, _ rhs: UInt64) -> Int {
-        (lhs ^ rhs).nonzeroBitCount
+    
+    /// Compute cosine distance between two vectors (0 = identical, 2 = opposite)
+    private func cosineDistance(_ a: [Float], _ b: [Float]) -> Float {
+        guard a.count == b.count && !a.isEmpty else { return Float.greatestFiniteMagnitude }
+        
+        var dotProduct: Float = 0
+        var normA: Float = 0
+        var normB: Float = 0
+        
+        for i in 0..<a.count {
+            dotProduct += a[i] * b[i]
+            normA += a[i] * a[i]
+            normB += b[i] * b[i]
+        }
+        
+        let denominator = sqrt(normA) * sqrt(normB)
+        guard denominator > 0 else { return Float.greatestFiniteMagnitude }
+        
+        let cosineSimilarity = dotProduct / denominator
+        // Convert similarity to distance: 1 - similarity
+        // Clamp to avoid floating point errors giving negative distances
+        return max(0, 1.0 - cosineSimilarity)
     }
 }
 

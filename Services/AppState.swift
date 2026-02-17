@@ -107,8 +107,8 @@ final class AppState {
         self.hasCompletedOnboarding = storedHasCompletedOnboarding
         self.accessMode = AccessMode(rawValue: storedAccessMode) ?? .full
         self.lastIndexDate = storedLastIndexDate
-        self.duplicateSimilarityThreshold = storedSimilarityThreshold ?? 6
-        // Default threshold can be tweaked here if needed.
+        self.duplicateSimilarityThreshold = storedSimilarityThreshold ?? 3
+        // Default threshold: 3 = "Normal" for Vision-based detection
         
         // Initialize database
         let databaseURL = try FileManager.default
