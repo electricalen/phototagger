@@ -14,7 +14,8 @@ final class InboxSprintModel {
 
     var queue: [IndexedAsset] = []
     var currentIndex = 0
-    var totalCount = 0
+    var initialCount = 0
+    var categorizedCount = 0
     var isLoading = false
 
     init(appState: AppState) {
@@ -26,12 +27,15 @@ final class InboxSprintModel {
         return queue[currentIndex]
     }
 
-    var remainingCount: Int {
-        max(queue.count - currentIndex, 0)
+    /// How many photos still need to be categorized
+    var remainingToCategorize: Int {
+        queue.count
     }
 
-    var processedCount: Int {
-        max(totalCount - remainingCount, 0)
+    /// Current browsing position (1-indexed for display)
+    var currentPosition: Int {
+        guard !queue.isEmpty else { return 0 }
+        return currentIndex + 1
     }
 
     var quickTags: [Tag] {
@@ -44,7 +48,8 @@ final class InboxSprintModel {
 
         do {
             queue = try appState.database.fetchInboxAssets()
-            totalCount = queue.count
+            initialCount = queue.count
+            categorizedCount = 0
             currentIndex = 0
         } catch {
             print("Error loading inbox queue: \(error)")
@@ -75,7 +80,32 @@ final class InboxSprintModel {
         await loadQueue()
     }
 
+    var canGoBack: Bool {
+        currentIndex > 0
+    }
+
+    var canGoForward: Bool {
+        currentIndex < queue.count - 1
+    }
+
+    func goToPrevious() {
+        guard canGoBack else { return }
+        currentIndex -= 1
+    }
+
+    func goToNext() {
+        guard canGoForward else { return }
+        currentIndex += 1
+    }
+
     private func advance() {
-        currentIndex = min(currentIndex + 1, queue.count)
+        // Remove the current item from the queue since it's been processed
+        guard currentIndex < queue.count else { return }
+        queue.remove(at: currentIndex)
+        categorizedCount += 1
+        // currentIndex now points to the next item (or past the end if empty)
+        if currentIndex >= queue.count && currentIndex > 0 {
+            currentIndex = queue.count - 1
+        }
     }
 }

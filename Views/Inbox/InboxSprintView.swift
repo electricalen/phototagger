@@ -16,6 +16,8 @@ struct InboxSprintView: View {
     @State private var currentImage: UIImage?
     @State private var isImageLoading = false
     @State private var showingCreateTag = false
+    @State private var showingFullScreen = false
+    @State private var swipeOffset: CGFloat = 0
 
     @Environment(\.dismiss) private var dismiss
 
@@ -27,9 +29,10 @@ struct InboxSprintView: View {
     var body: some View {
         VStack {
             InboxSprintHeader(
-                processedCount: model.processedCount,
-                totalCount: model.totalCount,
-                remainingCount: model.remainingCount
+                currentPosition: model.currentPosition,
+                remainingToCategorize: model.remainingToCategorize,
+                categorizedCount: model.categorizedCount,
+                initialCount: model.initialCount
             )
 
             if model.isLoading {
@@ -45,7 +48,13 @@ struct InboxSprintView: View {
                     VStack(alignment: .leading) {
                         InboxSprintImageCard(
                             image: currentImage,
-                            isLoading: isImageLoading
+                            isLoading: isImageLoading,
+                            swipeOffset: $swipeOffset,
+                            canGoBack: model.canGoBack,
+                            canGoForward: model.canGoForward,
+                            onTap: { showingFullScreen = true },
+                            onSwipeLeft: { model.goToNext() },
+                            onSwipeRight: { model.goToPrevious() }
                         )
 
                         InboxSprintTagList(tags: model.quickTags) { tag in
@@ -70,7 +79,7 @@ struct InboxSprintView: View {
                 Button("Restart", systemImage: "arrow.clockwise") {
                     Task { await model.restart() }
                 }
-                .disabled(model.totalCount == 0)
+                .disabled(model.initialCount == 0)
             }
         }
         .task {
@@ -81,6 +90,11 @@ struct InboxSprintView: View {
         }
         .sheet(isPresented: $showingCreateTag) {
             CreateTagSheet(appState: appState)
+        }
+        .fullScreenCover(isPresented: $showingFullScreen) {
+            FullScreenImageView(image: currentImage) {
+                showingFullScreen = false
+            }
         }
     }
 
@@ -100,41 +114,63 @@ struct InboxSprintView: View {
 }
 
 private struct InboxSprintHeader: View {
-    let processedCount: Int
-    let totalCount: Int
-    let remainingCount: Int
+    let currentPosition: Int
+    let remainingToCategorize: Int
+    let categorizedCount: Int
+    let initialCount: Int
 
     var body: some View {
-        VStack(alignment: .leading) {
-            HStack {
-                Label("Finish Line", systemImage: "flag.checkered")
-                    .font(.headline)
-                Spacer()
-                Text("\(remainingCount) left")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            // Progress toward completion
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Label("Progress", systemImage: "flag.checkered")
+                        .font(.headline)
+                    Spacer()
+                    Text("\(categorizedCount) of \(initialCount) done")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                ProgressView(value: progressValue, total: progressTotal)
             }
 
-            ProgressView(value: progressValue, total: progressTotal)
-
-            Text("\(processedCount) of \(totalCount) processed")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            // Current browsing position
+            if remainingToCategorize > 0 {
+                HStack {
+                    Text("Viewing")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text("\(currentPosition) of \(remainingToCategorize)")
+                        .font(.subheadline.monospacedDigit())
+                        .fontWeight(.medium)
+                    Spacer()
+                    Text("\(remainingToCategorize) to go")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
     }
 
     private var progressValue: Double {
-        Double(processedCount)
+        Double(categorizedCount)
     }
 
     private var progressTotal: Double {
-        Double(max(totalCount, 1))
+        Double(max(initialCount, 1))
     }
 }
 
 private struct InboxSprintImageCard: View {
     let image: UIImage?
     let isLoading: Bool
+    @Binding var swipeOffset: CGFloat
+    let canGoBack: Bool
+    let canGoForward: Bool
+    let onTap: () -> Void
+    let onSwipeLeft: () -> Void
+    let onSwipeRight: () -> Void
 
     var body: some View {
         ZStack {
@@ -155,9 +191,79 @@ private struct InboxSprintImageCard: View {
                     description: Text("We could not load this photo")
                 )
             }
+
+            // Swipe indicator overlays
+            if swipeOffset != 0 {
+                HStack {
+                    if swipeOffset > 0 {
+                        Spacer()
+                    }
+                    
+                    // Show back arrow when swiping right, forward arrow when swiping left
+                    Image(systemName: swipeOffset > 0 ? "chevron.left.circle.fill" : "chevron.right.circle.fill")
+                        .font(.system(size: 60))
+                        .foregroundStyle(.white)
+                        .shadow(radius: 4)
+                        .opacity(min(Double(abs(swipeOffset)) / 100, 1))
+                    
+                    if swipeOffset < 0 {
+                        Spacer()
+                    }
+                }
+                .padding(.horizontal, 24)
+            }
         }
         .containerRelativeFrame(.vertical, count: 5, span: 2, spacing: 0)
         .frame(maxWidth: .infinity)
+        .offset(x: swipeOffset)
+        .gesture(
+            DragGesture()
+                .onChanged { value in
+                    // Only allow swipe if there's somewhere to go in that direction
+                    let translation = value.translation.width
+                    if translation > 0 && !canGoBack {
+                        // Trying to go back but can't - apply resistance
+                        swipeOffset = translation * 0.2
+                    } else if translation < 0 && !canGoForward {
+                        // Trying to go forward but can't - apply resistance
+                        swipeOffset = translation * 0.2
+                    } else {
+                        swipeOffset = translation
+                    }
+                }
+                .onEnded { value in
+                    let threshold: CGFloat = 100
+                    let translation = value.translation.width
+                    
+                    if translation > threshold && canGoBack {
+                        // Swipe right to go back
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            swipeOffset = 400
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            swipeOffset = 0
+                            onSwipeRight()
+                        }
+                    } else if translation < -threshold && canGoForward {
+                        // Swipe left to go forward
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            swipeOffset = -400
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            swipeOffset = 0
+                            onSwipeLeft()
+                        }
+                    } else {
+                        // Snap back
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            swipeOffset = 0
+                        }
+                    }
+                }
+        )
+        .onTapGesture {
+            onTap()
+        }
     }
 }
 
@@ -244,6 +350,106 @@ private struct InboxSprintFinishView: View {
                     onExit()
                 }
                 .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+}
+
+private struct FullScreenImageView: View {
+    let image: UIImage?
+    let onDismiss: () -> Void
+
+    @State private var scale: CGFloat = 1
+    @State private var lastScale: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @State private var lastOffset: CGSize = .zero
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.ignoresSafeArea()
+
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .scaleEffect(scale)
+                        .offset(offset)
+                        .gesture(
+                            MagnificationGesture()
+                                .onChanged { value in
+                                    scale = lastScale * value
+                                }
+                                .onEnded { _ in
+                                    lastScale = scale
+                                    if scale < 1 {
+                                        withAnimation {
+                                            scale = 1
+                                            lastScale = 1
+                                            offset = .zero
+                                            lastOffset = .zero
+                                        }
+                                    }
+                                }
+                        )
+                        .simultaneousGesture(
+                            DragGesture()
+                                .onChanged { value in
+                                    if scale > 1 {
+                                        offset = CGSize(
+                                            width: lastOffset.width + value.translation.width,
+                                            height: lastOffset.height + value.translation.height
+                                        )
+                                    } else if value.translation.height > 0 {
+                                        // Allow drag down to dismiss when not zoomed
+                                        offset = CGSize(width: 0, height: value.translation.height)
+                                    }
+                                }
+                                .onEnded { value in
+                                    if scale > 1 {
+                                        lastOffset = offset
+                                    } else if value.translation.height > 100 {
+                                        onDismiss()
+                                    } else {
+                                        withAnimation {
+                                            offset = .zero
+                                        }
+                                    }
+                                }
+                        )
+                        .onTapGesture(count: 2) {
+                            withAnimation {
+                                if scale > 1 {
+                                    scale = 1
+                                    lastScale = 1
+                                    offset = .zero
+                                    lastOffset = .zero
+                                } else {
+                                    scale = 2
+                                    lastScale = 2
+                                }
+                            }
+                        }
+                } else {
+                    ProgressView()
+                        .tint(.white)
+                }
+
+                // Close button
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button {
+                            onDismiss()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title)
+                                .foregroundStyle(.white.opacity(0.8))
+                                .padding()
+                        }
+                    }
+                    Spacer()
+                }
             }
         }
     }
