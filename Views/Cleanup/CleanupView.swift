@@ -821,9 +821,13 @@ private struct ScreenshotGridItem: View {
 
 // MARK: - Large Videos View
 
-private struct LargeVideoSelection: Identifiable {
+private struct LargeVideoSelection: Identifiable, Equatable {
     let video: PHAsset
     var id: String { video.localIdentifier }
+    
+    static func == (lhs: LargeVideoSelection, rhs: LargeVideoSelection) -> Bool {
+        lhs.id == rhs.id
+    }
 }
 
 struct LargeVideosView: View {
@@ -885,12 +889,10 @@ struct LargeVideosView: View {
         } message: {
             Text("Selected videos will be moved to Recently Deleted. This action cannot be undone.")
         }
-        .fullScreenCover(item: $fullScreenVideo) { selection in
-            LargeVideoPlayerView(
-                video: selection.video,
-                photoLibrary: appState.photoLibrary,
-                onDismiss: { fullScreenVideo = nil }
-            )
+        .onChange(of: fullScreenVideo) { oldValue, newValue in
+            if let selection = newValue {
+                presentVideoPlayer(for: selection.video)
+            }
         }
         .task {
             await loadVideos()
@@ -942,6 +944,42 @@ struct LargeVideosView: View {
     private func loadVideos() async {
         videos = appState.photoLibrary.fetchLargeVideos(overMB: 100)
         isLoading = false
+    }
+    
+    private func presentVideoPlayer(for video: PHAsset) {
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = true
+        options.deliveryMode = .highQualityFormat
+        
+        PHImageManager.default().requestPlayerItem(forVideo: video, options: options) { playerItem, _ in
+            DispatchQueue.main.async {
+                guard let playerItem else { return }
+                
+                let player = AVPlayer(playerItem: playerItem)
+                let playerVC = AVPlayerViewController()
+                playerVC.player = player
+                playerVC.allowsPictureInPicturePlayback = true
+                
+                // Find the root view controller and present from there
+                guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+                      let rootVC = windowScene.windows.first?.rootViewController else {
+                    return
+                }
+                
+                // Get the topmost presented controller
+                var topVC = rootVC
+                while let presented = topVC.presentedViewController {
+                    topVC = presented
+                }
+                
+                topVC.present(playerVC, animated: true) {
+                    player.play()
+                }
+                
+                // Clear our state when player is dismissed
+                self.fullScreenVideo = nil
+            }
+        }
     }
 }
 
@@ -1052,84 +1090,7 @@ private struct LargeVideoRow: View {
     }
 }
 
-// MARK: - Large Video Player View
-
-private struct LargeVideoPlayerView: View {
-    let video: PHAsset
-    let photoLibrary: PhotoLibraryService
-    let onDismiss: () -> Void
-    
-    @State private var player: AVPlayer?
-    @State private var isLoading = true
-    
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.black.ignoresSafeArea()
-                
-                if isLoading {
-                    ProgressView()
-                        .tint(.white)
-                } else if let player {
-                    VideoPlayerView(player: player)
-                        .ignoresSafeArea()
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarBackground(Color.black.opacity(0.8), for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: onDismiss) {
-                        Image(systemName: "xmark")
-                            .font(.headline)
-                    }
-                }
-            }
-        }
-        .task {
-            await loadVideo()
-        }
-        .onDisappear {
-            player?.pause()
-        }
-    }
-    
-    private func loadVideo() async {
-        let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = true
-        options.deliveryMode = .highQualityFormat
-        
-        await withCheckedContinuation { continuation in
-            PHImageManager.default().requestPlayerItem(forVideo: video, options: options) { playerItem, _ in
-                Task { @MainActor in
-                    if let playerItem {
-                        self.player = AVPlayer(playerItem: playerItem)
-                        self.player?.play()
-                    }
-                    self.isLoading = false
-                    continuation.resume()
-                }
-            }
-        }
-    }
-}
-
-private struct VideoPlayerView: UIViewControllerRepresentable {
-    let player: AVPlayer
-    
-    func makeUIViewController(context: Context) -> AVPlayerViewController {
-        let controller = AVPlayerViewController()
-        controller.player = player
-        controller.showsPlaybackControls = true
-        return controller
-    }
-    
-    func updateUIViewController(_ uiViewController: AVPlayerViewController, context: Context) {
-        uiViewController.player = player
-    }
-}
+// MARK: - Large Video Player Presenter
 
 // MARK: - Untagged View
 
