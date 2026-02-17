@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import AVFoundation
 import Photos
 
 /// The capture view for taking photos with immediate tagging
@@ -83,32 +82,11 @@ struct CaptureView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(appState.pinnedTags) { tag in
-                            Button {
-                                toggleTag(tag)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Circle()
-                                        .fill(Color(hex: tag.colorHex))
-                                        .frame(width: 8, height: 8)
-                                    
-                                    Text(tag.name)
-                                        .font(.caption)
-                                    
-                                    if selectedTags.contains(where: { $0.id == tag.id }) {
-                                        Image(systemName: "checkmark")
-                                            .font(.caption2)
-                                    }
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(
-                                    selectedTags.contains(where: { $0.id == tag.id })
-                                    ? Color(hex: tag.colorHex).opacity(0.3)
-                                    : Color.black.opacity(0.5)
-                                )
-                                .foregroundStyle(.white)
-                                .clipShape(.capsule)
-                            }
+                            CaptureTagChip(
+                                tag: tag,
+                                isSelected: selectedTags.contains(where: { $0.id == tag.id }),
+                                onTap: { toggleTag(tag) }
+                            )
                         }
                     }
                     .padding(.horizontal)
@@ -215,7 +193,6 @@ struct CaptureView: View {
     
     private func capturePhoto() {
         // In a real implementation, this would capture from the camera
-        // For now, we'll simulate with a placeholder
         CameraManager.shared.capturePhoto { image in
             capturedImage = image
         }
@@ -271,238 +248,37 @@ struct CaptureView: View {
     }
 }
 
-// MARK: - Camera Preview
+// MARK: - Capture Tag Chip
 
-struct CameraPreview: UIViewRepresentable {
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView(frame: .zero)
-        view.backgroundColor = .black
-        
-        CameraManager.shared.setupPreview(in: view)
-        
-        return view
-    }
-    
-    func updateUIView(_ uiView: UIView, context: Context) {}
-}
-
-// MARK: - Camera Manager
-
-@MainActor
-class CameraManager: NSObject {
-    static let shared = CameraManager()
-    
-    private var captureSession: AVCaptureSession?
-    private var photoOutput: AVCapturePhotoOutput?
-    private var previewLayer: AVCaptureVideoPreviewLayer?
-    private var captureCompletion: ((UIImage?) -> Void)?
-    
-    private override init() {
-        super.init()
-    }
-    
-    func setupPreview(in view: UIView) {
-        Task {
-            await setupCamera()
-            
-            if let session = captureSession {
-                let previewLayer = AVCaptureVideoPreviewLayer(session: session)
-                previewLayer.frame = view.bounds
-                previewLayer.videoGravity = .resizeAspectFill
-                view.layer.addSublayer(previewLayer)
-                self.previewLayer = previewLayer
-                
-                Task.detached { [session] in
-                    session.startRunning()
-                }
-            }
-        }
-    }
-    
-    private func setupCamera() async {
-        let status = AVCaptureDevice.authorizationStatus(for: .video)
-        
-        if status == .notDetermined {
-            let granted = await AVCaptureDevice.requestAccess(for: .video)
-            if !granted { return }
-        } else if status != .authorized {
-            return
-        }
-        
-        let session = AVCaptureSession()
-        session.sessionPreset = .photo
-        
-        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let input = try? AVCaptureDeviceInput(device: camera) else {
-            return
-        }
-        
-        if session.canAddInput(input) {
-            session.addInput(input)
-        }
-        
-        let output = AVCapturePhotoOutput()
-        if session.canAddOutput(output) {
-            session.addOutput(output)
-        }
-        
-        captureSession = session
-        photoOutput = output
-    }
-    
-    func capturePhoto(completion: @escaping (UIImage?) -> Void) {
-        guard let output = photoOutput else {
-            completion(nil)
-            return
-        }
-        
-        captureCompletion = completion
-        
-        let settings = AVCapturePhotoSettings()
-        output.capturePhoto(with: settings, delegate: self)
-    }
-}
-
-extension CameraManager: AVCapturePhotoCaptureDelegate {
-    nonisolated func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
-        guard let data = photo.fileDataRepresentation(),
-              let image = UIImage(data: data) else {
-            Task { @MainActor in
-                captureCompletion?(nil)
-            }
-            return
-        }
-        
-        Task { @MainActor in
-            captureCompletion?(image)
-        }
-    }
-}
-
-// MARK: - Capture Tag Sheet
-
-struct CaptureTagSheet: View {
-    @Bindable var appState: AppState
-    @Binding var selectedTags: [Tag]
-    @Binding var selectedType: AssetType
-    @Binding var saveToPhotos: Bool
-    let onSave: () -> Void
-    let onCancel: () -> Void
-    
-    @Environment(\.dismiss) private var dismiss
-    @State private var searchText = ""
-    
-    private var filteredTags: [Tag] {
-        if searchText.isEmpty {
-            return appState.tags
-        }
-        return appState.tags.filter { $0.name.localizedStandardContains(searchText) }
-    }
+private struct CaptureTagChip: View {
+    let tag: Tag
+    let isSelected: Bool
+    let onTap: () -> Void
     
     var body: some View {
-        NavigationStack {
-            List {
-                // Selected tags
-                if !selectedTags.isEmpty {
-                    Section("Selected Tags") {
-                        FlowLayout(spacing: 8) {
-                            ForEach(selectedTags) { tag in
-                                TagChip(tag: tag) {
-                                    selectedTags.removeAll { $0.id == tag.id }
-                                }
-                            }
-                        }
-                    }
-                }
+        Button(action: onTap) {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(Color(hex: tag.colorHex))
+                    .frame(width: 8, height: 8)
                 
-                // Type selection
-                Section("Type") {
-                    Picker("Type", selection: $selectedType) {
-                        ForEach(AssetType.allCases) { type in
-                            Label(type.displayName, systemImage: type.icon)
-                                .tag(type)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                }
+                Text(tag.name)
+                    .font(.caption)
                 
-                // Save option
-                Section {
-                    Toggle("Save to Photos", isOn: $saveToPhotos)
-                } footer: {
-                    Text("If disabled, the photo will only be tracked in Phototagger's database.")
-                }
-                
-                // Pinned tags
-                if !appState.pinnedTags.isEmpty {
-                    Section("Favorites") {
-                        FlowLayout(spacing: 8) {
-                            ForEach(appState.pinnedTags.filter { tag in
-                                !selectedTags.contains(where: { $0.id == tag.id })
-                            }) { tag in
-                                Button {
-                                    selectedTags.append(tag)
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "plus")
-                                            .font(.caption2)
-                                        Text(tag.name)
-                                            .font(.caption)
-                                    }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .background(Color(hex: tag.colorHex).opacity(0.2))
-                                    .foregroundStyle(Color(hex: tag.colorHex))
-                                    .clipShape(.capsule)
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                // All tags
-                Section("All Tags") {
-                    ForEach(filteredTags.filter { tag in
-                        !selectedTags.contains(where: { $0.id == tag.id })
-                    }) { tag in
-                        Button {
-                            selectedTags.append(tag)
-                        } label: {
-                            HStack {
-                                Circle()
-                                    .fill(Color(hex: tag.colorHex))
-                                    .frame(width: 12, height: 12)
-                                
-                                Text(tag.name)
-                                    .foregroundStyle(.primary)
-                                
-                                Spacer()
-                                
-                                Image(systemName: "plus.circle")
-                                    .foregroundStyle(.blue)
-                            }
-                        }
-                    }
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.caption2)
                 }
             }
-            .searchable(text: $searchText, prompt: "Search tags")
-            .navigationTitle("Tag Photo")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        onCancel()
-                        dismiss()
-                    }
-                }
-                
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        onSave()
-                        dismiss()
-                    }
-                }
-            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                isSelected
+                ? Color(hex: tag.colorHex).opacity(0.3)
+                : Color.black.opacity(0.5)
+            )
+            .foregroundStyle(.white)
+            .clipShape(.capsule)
         }
     }
 }

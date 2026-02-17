@@ -31,16 +31,41 @@ struct BrowseView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Tag search input
-                tagSearchBar
+                BrowseTagSearchBar(
+                    searchText: $searchText,
+                    onSubmit: {
+                        if let firstTag = matchingTags.first {
+                            addTag(firstTag)
+                        }
+                    },
+                    onClear: {
+                        searchText = ""
+                        matchingTags = []
+                    }
+                )
+                .onChange(of: searchText) { _, newValue in
+                    searchTagsInstant(query: newValue)
+                }
                 
                 // Selected tags chips
                 if !selectedTags.isEmpty {
-                    selectedTagsBar
+                    BrowseSelectedTagsBar(
+                        selectedTags: selectedTags,
+                        onRemoveTag: { removeTag($0) },
+                        onClearAll: {
+                            selectedTags.removeAll()
+                            assets = []
+                        }
+                    )
                 }
                 
                 // Tag suggestions (when typing or showing top tags)
                 if shouldShowTagSuggestions {
-                    tagSuggestions
+                    BrowseTagSuggestions(
+                        tags: suggestionTags,
+                        excludedTags: selectedTags,
+                        onTagSelected: { addTag($0) }
+                    )
                 }
                 
                 // Results
@@ -49,9 +74,15 @@ struct BrowseView: View {
                         ProgressView()
                             .scaleEffect(1.2)
                     } else if selectedTags.isEmpty {
-                        browsePrompt
+                        BrowsePromptView(
+                            taggedAssets: appState.statistics.taggedAssets,
+                            tagCount: appState.tags.count
+                        )
                     } else if assets.isEmpty {
-                        noResultsView
+                        BrowseNoResultsView {
+                            selectedTags.removeAll()
+                            assets = []
+                        }
                     } else {
                         resultsGrid
                     }
@@ -76,128 +107,6 @@ struct BrowseView: View {
                 await appState.refreshTags()
             }
         }
-    }
-    
-    // MARK: - Tag Search Bar
-    
-    private var tagSearchBar: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-            
-            TextField("Search by tag name...", text: $searchText)
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .onChange(of: searchText) { _, newValue in
-                    searchTagsInstant(query: newValue)
-                }
-                .onSubmit {
-                    // Add first matching tag on submit
-                    if let firstTag = matchingTags.first {
-                        addTag(firstTag)
-                    }
-                }
-            
-            if !searchText.isEmpty {
-                Button {
-                    searchText = ""
-                    matchingTags = []
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(12)
-        .background(Color(.systemGray6))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .padding(.horizontal)
-        .padding(.top, 8)
-    }
-    
-    // MARK: - Selected Tags Bar
-    
-    private var selectedTagsBar: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(selectedTags) { tag in
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(Color(hex: tag.colorHex))
-                            .frame(width: 8, height: 8)
-                        
-                        Text(tag.name)
-                            .font(.subheadline.weight(.medium))
-                        
-                        Button {
-                            removeTag(tag)
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Color(hex: tag.colorHex).opacity(0.15))
-                    .foregroundStyle(Color(hex: tag.colorHex))
-                    .clipShape(Capsule())
-                }
-                
-                if selectedTags.count > 1 {
-                    Button {
-                        selectedTags.removeAll()
-                        assets = []
-                    } label: {
-                        Text("Clear All")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-        }
-        .scrollIndicators(.hidden)
-    }
-    
-    // MARK: - Tag Suggestions
-    
-    private var tagSuggestions: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(suggestionTags.filter { tag in !selectedTags.contains(tag) }.prefix(8)) { tag in
-                    Button {
-                        addTag(tag)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(Color(hex: tag.colorHex))
-                                .frame(width: 8, height: 8)
-                            
-                            Text(tag.name)
-                                .font(.subheadline)
-                            
-                            if tag.isPinned {
-                                Image(systemName: "star.fill")
-                                    .font(.caption2)
-                                    .foregroundStyle(.yellow)
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color(.tertiarySystemFill))
-                        .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-        }
-        .background(Color(.secondarySystemBackground))
-        .scrollIndicators(.hidden)
     }
     
     // MARK: - Results Grid
@@ -248,47 +157,13 @@ struct BrowseView: View {
         }
         .overlay(alignment: .bottom) {
             if appState.isInSelectionMode {
-                selectionToolbar
+                BrowseSelectionToolbar(
+                    selectedCount: appState.selectedAssetIds.count,
+                    onTag: { showingTagSheet = true },
+                    onCancel: { appState.exitSelectionMode() }
+                )
             }
         }
-    }
-    
-    // MARK: - Selection Toolbar
-    
-    private var selectionToolbar: some View {
-        HStack(spacing: 24) {
-            Button {
-                showingTagSheet = true
-            } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: "tag")
-                        .font(.title2)
-                    Text("Tag")
-                        .font(.caption)
-                }
-            }
-            .disabled(appState.selectedAssetIds.isEmpty)
-            
-            Spacer()
-            
-            Text("\(appState.selectedAssetIds.count) selected")
-                .font(.headline)
-            
-            Spacer()
-            
-            Button {
-                appState.exitSelectionMode()
-            } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: "xmark.circle")
-                        .font(.title2)
-                    Text("Cancel")
-                        .font(.caption)
-                }
-            }
-        }
-        .padding()
-        .background(.ultraThinMaterial)
     }
     
     // MARK: - Toolbar
@@ -304,59 +179,14 @@ struct BrowseView: View {
         }
     }
     
-    // MARK: - State Views
+    // MARK: - Computed Properties
     
-    private var browsePrompt: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "tag.circle")
-                .font(.system(size: 60))
-                .foregroundStyle(.secondary)
-            
-            VStack(spacing: 8) {
-                Text("Search by Tags")
-                    .font(.title2.weight(.semibold))
-                
-                Text("Type tag names above to find your photos")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            
-            // Stats
-            VStack(spacing: 4) {
-                Text("\(appState.statistics.taggedAssets) tagged photos")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                
-                Text("\(appState.tags.count) tags available")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(.top, 8)
-        }
-        .padding()
-    }
-
     private var shouldShowTagSuggestions: Bool {
         !suggestionTags.isEmpty
     }
 
     private var suggestionTags: [Tag] {
         searchText.isEmpty ? appState.topTags : matchingTags
-    }
-    
-    private var noResultsView: some View {
-        ContentUnavailableView {
-            Label("No Photos Found", systemImage: "photo.on.rectangle.angled")
-        } description: {
-            Text("No photos match the selected tags")
-        } actions: {
-            Button("Clear Tags") {
-                selectedTags.removeAll()
-                assets = []
-            }
-            .buttonStyle(.bordered)
-        }
     }
     
     // MARK: - Actions

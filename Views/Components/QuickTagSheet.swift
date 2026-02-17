@@ -99,37 +99,11 @@ struct QuickTagSheet: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(appState.recentTags.prefix(5)) { tag in
-                        Button {
-                            toggleTag(tag)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(Color(hex: tag.colorHex))
-                                    .frame(width: 8, height: 8)
-                                
-                                Text(tag.name)
-                                    .font(.subheadline)
-                                
-                                if let tagId = tag.id, selectedTagIds.contains(tagId) {
-                                    Image(systemName: "checkmark")
-                                        .font(.caption)
-                                }
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(
-                                selectedTagIds.contains(tag.id ?? 0)
-                                ? Color(hex: tag.colorHex).opacity(0.2)
-                                : Color(.tertiarySystemFill)
-                            )
-                            .foregroundStyle(
-                                selectedTagIds.contains(tag.id ?? 0)
-                                ? Color(hex: tag.colorHex)
-                                : .primary
-                            )
-                            .clipShape(.capsule)
-                        }
-                        .buttonStyle(.plain)
+                        TagChipButton(
+                            tag: tag,
+                            isSelected: selectedTagIds.contains(tag.id ?? 0),
+                            onTap: { toggleTag(tag) }
+                        )
                     }
                 }
                 .padding(.vertical, 4)
@@ -144,37 +118,11 @@ struct QuickTagSheet: View {
         Section("Favorites") {
             FlowLayout(spacing: 8) {
                 ForEach(appState.pinnedTags) { tag in
-                    Button {
-                        toggleTag(tag)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(Color(hex: tag.colorHex))
-                                .frame(width: 8, height: 8)
-                            
-                            Text(tag.name)
-                                .font(.subheadline)
-                            
-                            if let tagId = tag.id, selectedTagIds.contains(tagId) {
-                                Image(systemName: "checkmark")
-                                    .font(.caption)
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(
-                            selectedTagIds.contains(tag.id ?? 0)
-                            ? Color(hex: tag.colorHex).opacity(0.2)
-                            : Color(.tertiarySystemFill)
-                        )
-                        .foregroundStyle(
-                            selectedTagIds.contains(tag.id ?? 0)
-                            ? Color(hex: tag.colorHex)
-                            : .primary
-                        )
-                        .clipShape(.capsule)
-                    }
-                    .buttonStyle(.plain)
+                    TagChipButton(
+                        tag: tag,
+                        isSelected: selectedTagIds.contains(tag.id ?? 0),
+                        onTap: { toggleTag(tag) }
+                    )
                 }
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
@@ -333,345 +281,43 @@ struct QuickTagSheet: View {
     }
 }
 
-// MARK: - Tag Picker Sheet
+// MARK: - Tag Chip Button
 
-struct TagPickerSheet: View {
-    @Bindable var appState: AppState
-    @Binding var selectedTags: [Tag]
-    let onSave: () -> Void
-    
-    @Environment(\.dismiss) private var dismiss
-    @State private var searchText = ""
-    @State private var localSelection: Set<Int64> = []
-    @State private var showingCreateTag = false
-    
-    private var filteredTags: [Tag] {
-        if searchText.isEmpty {
-            return appState.tags
-        }
-        return appState.tags.filter { $0.name.localizedStandardContains(searchText) }
-    }
-    
-    /// Whether the search text matches an existing tag name exactly
-    private var searchMatchesExactTag: Bool {
-        let sanitized = sanitizedTagName(searchText).lowercased()
-        return appState.tags.contains { $0.name.lowercased() == sanitized }
-    }
-    
-    private var searchHasWhitespace: Bool {
-        searchText.contains { $0.isWhitespace }
-    }
+private struct TagChipButton: View {
+    let tag: Tag
+    let isSelected: Bool
+    let onTap: () -> Void
     
     var body: some View {
-        NavigationStack {
-            List {
-                // Quick create option when searching for a tag that doesn't exist
-                if !sanitizedTagName(searchText).isEmpty && !searchMatchesExactTag {
-                    Section {
-                        Button {
-                            createTagFromSearch()
-                        } label: {
-                            HStack {
-                                Image(systemName: "plus.circle.fill")
-                                    .foregroundStyle(.blue)
-                                
-                                Text("Create \"\(sanitizedTagName(searchText))\"")
-                                    .foregroundStyle(.blue)
-                                
-                                Spacer()
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        
-                        if searchHasWhitespace {
-                            Text("Spaces are removed from tag names.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
+        Button(action: onTap) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(Color(hex: tag.colorHex))
+                    .frame(width: 8, height: 8)
                 
-                // Existing tags
-                Section(filteredTags.isEmpty && searchText.isEmpty ? "" : "Tags") {
-                    if filteredTags.isEmpty {
-                        if searchText.isEmpty {
-                            ContentUnavailableView(
-                                "No Tags",
-                                systemImage: "tag",
-                                description: Text("Tap + to create your first tag")
-                            )
-                        }
-                    } else {
-                        ForEach(filteredTags) { tag in
-                            Button {
-                                toggleTag(tag)
-                            } label: {
-                                HStack {
-                                    Circle()
-                                        .fill(Color(hex: tag.colorHex))
-                                        .frame(width: 12, height: 12)
-                                    
-                                    Text(tag.name)
-                                    
-                                    if let group = tag.groupName {
-                                        Text("• \(group)")
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    
-                                    Spacer()
-                                    
-                                    if let tagId = tag.id, localSelection.contains(tagId) {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(.blue)
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-            .searchable(text: $searchText, prompt: "Search or create tags")
-            .navigationTitle("Select Tags")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
+                Text(tag.name)
+                    .font(.subheadline)
                 
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingCreateTag = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                }
-                
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        selectedTags = appState.tags.filter { tag in
-                            guard let id = tag.id else { return false }
-                            return localSelection.contains(id)
-                        }
-                        onSave()
-                        dismiss()
-                    }
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.caption)
                 }
             }
-            .sheet(isPresented: $showingCreateTag) {
-                CreateTagSheet(appState: appState, onTagCreated: { newTag in
-                    // Auto-select the newly created tag
-                    if let tagId = newTag.id {
-                        localSelection.insert(tagId)
-                    }
-                })
-            }
-            .onAppear {
-                localSelection = Set(selectedTags.compactMap { $0.id })
-            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                isSelected
+                ? Color(hex: tag.colorHex).opacity(0.2)
+                : Color(.tertiarySystemFill)
+            )
+            .foregroundStyle(
+                isSelected
+                ? Color(hex: tag.colorHex)
+                : .primary
+            )
+            .clipShape(.capsule)
         }
-    }
-    
-    private func toggleTag(_ tag: Tag) {
-        guard let tagId = tag.id else { return }
-        
-        if localSelection.contains(tagId) {
-            localSelection.remove(tagId)
-        } else {
-            localSelection.insert(tagId)
-        }
-    }
-    
-    private func createTagFromSearch() {
-        let tagName = sanitizedTagName(searchText)
-        guard !tagName.isEmpty else { return }
-        
-        Task {
-            if let newTag = try? await appState.createTag(
-                name: tagName,
-                groupName: nil,
-                colorHex: "#007AFF",
-                isPinned: false
-            ) {
-                // Auto-select the newly created tag
-                if let tagId = newTag.id {
-                    localSelection.insert(tagId)
-                }
-                searchText = ""
-            }
-        }
-    }
-    
-    private func sanitizedTagName(_ name: String) -> String {
-        name.filter { !$0.isWhitespace }
-    }
-}
-
-// MARK: - Type Picker Sheet
-
-struct TypePickerSheet: View {
-    @Binding var selectedType: AssetType
-    let onSave: () -> Void
-    
-    @Environment(\.dismiss) private var dismiss
-    
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(AssetType.allCases) { type in
-                    Button {
-                        selectedType = type
-                    } label: {
-                        HStack {
-                            Image(systemName: type.icon)
-                                .frame(width: 30)
-                            
-                            Text(type.displayName)
-                            
-                            Spacer()
-                            
-                            if selectedType == type {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(.blue)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .navigationTitle("Select Type")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        onSave()
-                        dismiss()
-                    }
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Filter Sheet
-
-struct FilterSheet: View {
-    @Bindable var appState: AppState
-    let onApply: () -> Void
-    
-    @Environment(\.dismiss) private var dismiss
-    
-    var body: some View {
-        NavigationStack {
-            List {
-                // Type filters
-                Section("Types") {
-                    ForEach(AssetType.allCases) { type in
-                        Button {
-                            toggleTypeFilter(type)
-                        } label: {
-                            HStack {
-                                Image(systemName: type.icon)
-                                    .frame(width: 30)
-                                
-                                Text(type.displayName)
-                                
-                                Spacer()
-                                
-                                if appState.selectedTypeFilters.contains(type) {
-                                    Image(systemName: "checkmark")
-                                        .foregroundStyle(.blue)
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                
-                // Tag filters
-                Section("Tags") {
-                    if appState.tags.isEmpty {
-                        Text("No tags created yet")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(appState.tags) { tag in
-                            Button {
-                                toggleTagFilter(tag)
-                            } label: {
-                                HStack {
-                                    Circle()
-                                        .fill(Color(hex: tag.colorHex))
-                                        .frame(width: 12, height: 12)
-                                    
-                                    Text(tag.name)
-                                    
-                                    Spacer()
-                                    
-                                    if let id = tag.id, appState.selectedTagFilters.contains(id) {
-                                        Image(systemName: "checkmark")
-                                            .foregroundStyle(.blue)
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-                
-                // Clear filters
-                if !appState.selectedTypeFilters.isEmpty || !appState.selectedTagFilters.isEmpty {
-                    Section {
-                        Button(role: .destructive) {
-                            appState.clearSearch()
-                            onApply()
-                            dismiss()
-                        } label: {
-                            HStack {
-                                Spacer()
-                                Text("Clear All Filters")
-                                Spacer()
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Filters")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Apply") {
-                        onApply()
-                        dismiss()
-                    }
-                }
-            }
-        }
-    }
-    
-    private func toggleTypeFilter(_ type: AssetType) {
-        if appState.selectedTypeFilters.contains(type) {
-            appState.selectedTypeFilters.remove(type)
-        } else {
-            appState.selectedTypeFilters.insert(type)
-        }
-    }
-    
-    private func toggleTagFilter(_ tag: Tag) {
-        guard let tagId = tag.id else { return }
-        
-        if appState.selectedTagFilters.contains(tagId) {
-            appState.selectedTagFilters.remove(tagId)
-        } else {
-            appState.selectedTagFilters.insert(tagId)
-        }
+        .buttonStyle(.plain)
     }
 }
 
