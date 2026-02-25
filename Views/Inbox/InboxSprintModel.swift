@@ -131,6 +131,8 @@ final class InboxSprintModel {
                 // Re-insert the asset back into the queue at current position
                 queue.insert(asset, at: currentIndex)
                 categorizedCount -= 1
+                // Restore the selected tags so user can see what was applied
+                selectedTags = tagIds
 
             case .skipped(let asset):
                 guard let assetId = asset.id else { return }
@@ -138,6 +140,8 @@ final class InboxSprintModel {
                 // Re-insert the asset back into the queue at current position
                 queue.insert(asset, at: currentIndex)
                 categorizedCount -= 1
+                // Clear selection for skipped items
+                selectedTags.removeAll()
             }
             await appState.refreshStatistics()
         } catch {
