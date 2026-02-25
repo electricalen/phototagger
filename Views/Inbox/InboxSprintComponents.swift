@@ -169,13 +169,14 @@ struct InboxSprintImageCard: View {
 
 struct InboxSprintTagList: View {
     let tags: [Tag]
-    let onTagSelected: (Tag) -> Void
+    let selectedTagIds: Set<Int64>
+    let onTagTapped: (Tag) -> Void
     let onAddTag: () -> Void
 
     var body: some View {
         VStack(alignment: .leading) {
             HStack {
-                Text("Quick Tags")
+                Text("Select Tags")
                     .font(.headline)
                 Spacer()
                 Button("New Tag", systemImage: "plus") {
@@ -197,11 +198,18 @@ struct InboxSprintTagList: View {
             } else {
                 FlowLayout(spacing: 8) {
                     ForEach(tags) { tag in
-                        Button(tag.name, systemImage: "tag") {
-                            onTagSelected(tag)
+                        let isSelected = tag.id.map { selectedTagIds.contains($0) } ?? false
+                        Button {
+                            onTagTapped(tag)
+                        } label: {
+                            Label(tag.name, systemImage: isSelected ? "checkmark.circle.fill" : "tag")
                         }
                         .buttonStyle(.bordered)
                         .tint(Color(hex: tag.colorHex))
+                        .background(
+                            isSelected ? Color(hex: tag.colorHex).opacity(0.2) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 8)
+                        )
                     }
                 }
             }
@@ -212,20 +220,29 @@ struct InboxSprintTagList: View {
 // MARK: - Inbox Sprint Action Row
 
 struct InboxSprintActionRow: View {
-    let onOuttake: () -> Void
+    let selectedCount: Int
+    let onApplyTags: () -> Void
+    let onSkip: () -> Void
 
     var body: some View {
-        HStack {
-            Button("Outtake", systemImage: "eye.slash") {
-                onOuttake()
+        HStack(spacing: 12) {
+            Button {
+                onApplyTags()
+            } label: {
+                Label(
+                    selectedCount > 0 ? "Apply \(selectedCount) Tag\(selectedCount == 1 ? "" : "s")" : "Apply Tags",
+                    systemImage: "checkmark"
+                )
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(selectedCount == 0)
+
+            Button("Skip", systemImage: "forward.fill") {
+                onSkip()
             }
             .buttonStyle(.bordered)
 
             Spacer()
-
-            Text("Outtakes are skipped from the inbox")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 }

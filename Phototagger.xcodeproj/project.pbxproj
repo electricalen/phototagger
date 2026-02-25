@@ -319,7 +319,6 @@
 			name = Phototagger;
 			packageProductDependencies = (
 				8794CBA42F4386A300FB78D7 /* GRDB */,
-				8794CBA62F4386A300FB78D7 /* GRDB-dynamic */,
 			);
 			productName = Phototagger;
 			productReference = 87BCC8812F437F830065F91E /* Phototagger.app */;
@@ -661,11 +660,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */;
 			productName = GRDB;
-		};
-		8794CBA62F4386A300FB78D7 /* GRDB-dynamic */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */;
-			productName = "GRDB-dynamic";
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

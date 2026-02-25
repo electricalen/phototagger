@@ -57,18 +57,29 @@ struct InboxSprintView: View {
                             onSwipeRight: { model.goToPrevious() }
                         )
 
-                        InboxSprintTagList(tags: model.quickTags) { tag in
-                            Task { await model.applyTag(tag) }
-                        } onAddTag: {
-                            showingCreateTag = true
-                        }
+                        InboxSprintTagList(
+                            tags: model.quickTags,
+                            selectedTagIds: model.selectedTags,
+                            onTagTapped: { tag in
+                                model.toggleTagSelection(tag)
+                            },
+                            onAddTag: {
+                                showingCreateTag = true
+                            }
+                        )
                     }
                 }
                 .scrollIndicators(.hidden)
 
-                InboxSprintActionRow {
-                    Task { await model.dismissCurrentAsset() }
-                }
+                InboxSprintActionRow(
+                    selectedCount: model.selectedTags.count,
+                    onApplyTags: {
+                        Task { await model.applySelectedTags() }
+                    },
+                    onSkip: {
+                        Task { await model.skipCurrentAsset() }
+                    }
+                )
             }
         }
         .padding()

@@ -17,12 +17,13 @@ final class InboxSprintModel {
     var initialCount = 0
     var categorizedCount = 0
     var isLoading = false
+    var selectedTags: Set<Int64> = []
 
     // MARK: - Undo Support
 
     enum UndoAction {
-        case tagApplied(asset: IndexedAsset, tagId: Int64)
-        case outtakeAdded(asset: IndexedAsset)
+        case tagsApplied(asset: IndexedAsset, tagIds: Set<Int64>)
+        case skipped(asset: IndexedAsset)
     }
 
     private(set) var undoStack: [UndoAction] = []
@@ -69,24 +70,45 @@ final class InboxSprintModel {
         }
     }
 
-    func applyTag(_ tag: Tag) async {
-        guard let asset = currentAsset, let assetId = asset.id, let tagId = tag.id else { return }
-
-        do {
-            try appState.database.assignTag(tagId, toAsset: assetId)
-            appState.recordRecentTag(tag)
-            undoStack.append(.tagApplied(asset: asset, tagId: tagId))
-            await appState.refreshStatistics()
-            advance()
-        } catch {
-            print("Error assigning tag in sprint: \(error)")
+    func toggleTagSelection(_ tag: Tag) {
+        guard let tagId = tag.id else { return }
+        if selectedTags.contains(tagId) {
+            selectedTags.remove(tagId)
+        } else {
+            selectedTags.insert(tagId)
         }
     }
 
-    func dismissCurrentAsset() async {
+    func isTagSelected(_ tag: Tag) -> Bool {
+        guard let tagId = tag.id else { return false }
+        return selectedTags.contains(tagId)
+    }
+
+    func applySelectedTags() async {
+        guard let asset = currentAsset, let assetId = asset.id else { return }
+        guard !selectedTags.isEmpty else { return }
+
+        do {
+            for tagId in selectedTags {
+                try appState.database.assignTag(tagId, toAsset: assetId)
+                if let tag = quickTags.first(where: { $0.id == tagId }) {
+                    appState.recordRecentTag(tag)
+                }
+            }
+            undoStack.append(.tagsApplied(asset: asset, tagIds: selectedTags))
+            selectedTags.removeAll()
+            await appState.refreshStatistics()
+            advance()
+        } catch {
+            print("Error applying tags in sprint: \(error)")
+        }
+    }
+
+    func skipCurrentAsset() async {
         guard let asset = currentAsset, let assetId = asset.id else { return }
         await appState.addOuttake(for: assetId)
-        undoStack.append(.outtakeAdded(asset: asset))
+        undoStack.append(.skipped(asset: asset))
+        selectedTags.removeAll()
         await appState.refreshStatistics()
         advance()
     }
@@ -101,14 +123,16 @@ final class InboxSprintModel {
 
         do {
             switch action {
-            case .tagApplied(let asset, let tagId):
+            case .tagsApplied(let asset, let tagIds):
                 guard let assetId = asset.id else { return }
-                try appState.database.removeTag(tagId, fromAsset: assetId)
+                for tagId in tagIds {
+                    try appState.database.removeTag(tagId, fromAsset: assetId)
+                }
                 // Re-insert the asset back into the queue at current position
                 queue.insert(asset, at: currentIndex)
                 categorizedCount -= 1
 
-            case .outtakeAdded(let asset):
+            case .skipped(let asset):
                 guard let assetId = asset.id else { return }
                 try appState.database.removeOuttake(for: assetId)
                 // Re-insert the asset back into the queue at current position
