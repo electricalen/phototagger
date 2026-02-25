@@ -18,7 +18,7 @@ final class InboxSprintModel {
     var categorizedCount = 0
     var isLoading = false
     var selectedTags: Set<Int64> = []
-    var currentCaption: String = ""
+    var currentDescription: String = ""
 
     // MARK: - Undo Support
 
@@ -42,9 +42,9 @@ final class InboxSprintModel {
         return queue[currentIndex]
     }
     
-    /// Updates currentCaption when the current asset changes
-    func updateCaptionForCurrentAsset() {
-        currentCaption = currentAsset?.caption ?? ""
+    /// Updates currentDescription when the current asset changes
+    func updateDescriptionForCurrentAsset() {
+        currentDescription = currentAsset?.description ?? ""
     }
 
     /// How many photos still need to be categorized
@@ -71,7 +71,7 @@ final class InboxSprintModel {
             initialCount = queue.count
             categorizedCount = 0
             currentIndex = 0
-            updateCaptionForCurrentAsset()
+            updateDescriptionForCurrentAsset()
         } catch {
             print("Error loading inbox queue: \(error)")
         }
@@ -96,8 +96,8 @@ final class InboxSprintModel {
         guard !selectedTags.isEmpty else { return }
 
         do {
-            // Save caption if changed
-            await saveCaptionIfNeeded()
+            // Save description if changed
+            await saveDescriptionIfNeeded()
             
             for tagId in selectedTags {
                 try appState.database.assignTag(tagId, toAsset: assetId)
@@ -109,7 +109,7 @@ final class InboxSprintModel {
             selectedTags.removeAll()
             await appState.refreshStatistics()
             advance()
-            updateCaptionForCurrentAsset()
+            updateDescriptionForCurrentAsset()
         } catch {
             print("Error applying tags in sprint: \(error)")
         }
@@ -118,41 +118,41 @@ final class InboxSprintModel {
     func skipCurrentAsset() async {
         guard let asset = currentAsset, let assetId = asset.id else { return }
         
-        // Save caption if changed before skipping
-        await saveCaptionIfNeeded()
+        // Save description if changed before skipping
+        await saveDescriptionIfNeeded()
         
         await appState.addOuttake(for: assetId)
         undoStack.append(.skipped(asset: asset))
         selectedTags.removeAll()
         await appState.refreshStatistics()
         advance()
-        updateCaptionForCurrentAsset()
+        updateDescriptionForCurrentAsset()
     }
     
-    /// Saves the current caption immediately
-    func saveCurrentCaption() async {
-        await saveCaptionIfNeeded()
+    /// Saves the current description immediately
+    func saveCurrentDescription() async {
+        await saveDescriptionIfNeeded()
     }
     
-    /// Saves caption to the database
-    private func saveCaptionIfNeeded() async {
+    /// Saves description to the database
+    private func saveDescriptionIfNeeded() async {
         guard let asset = currentAsset else { return }
         
         // Fetch fresh asset from database to get latest state
         guard let freshAsset = try? appState.database.fetchAsset(byLocalIdentifier: asset.localIdentifier) else {
-            print("Error saving caption: asset not found in database")
+            print("Error saving description: asset not found in database")
             return
         }
         
-        let trimmed = currentCaption.trimmingCharacters(in: .whitespacesAndNewlines)
-        let newCaption = trimmed.isEmpty ? nil : trimmed
+        let trimmed = currentDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        let newDescription = trimmed.isEmpty ? nil : trimmed
         
-        // Only save if caption actually changed
-        if newCaption != freshAsset.caption {
+        // Only save if description actually changed
+        if newDescription != freshAsset.description {
             do {
-                try await appState.saveCaption(newCaption, for: freshAsset)
+                try await appState.saveDescription(newDescription, for: freshAsset)
             } catch {
-                print("Error saving caption in sprint: \(error)")
+                print("Error saving description in sprint: \(error)")
             }
         }
     }
@@ -204,13 +204,13 @@ final class InboxSprintModel {
     func goToPrevious() {
         guard canGoBack else { return }
         currentIndex -= 1
-        updateCaptionForCurrentAsset()
+        updateDescriptionForCurrentAsset()
     }
 
     func goToNext() {
         guard canGoForward else { return }
         currentIndex += 1
-        updateCaptionForCurrentAsset()
+        updateDescriptionForCurrentAsset()
     }
 
     private func advance() {

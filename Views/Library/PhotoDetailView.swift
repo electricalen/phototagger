@@ -19,15 +19,15 @@ struct PhotoDetailView: View {
     @State private var showingTagPicker = false
     @State private var showingTypeSheet = false
     @State private var currentAssetType: AssetType
-    @State private var caption: String = ""
-    @State private var captionSaveTask: Task<Void, Never>?
-    @FocusState private var isCaptionFocused: Bool
+    @State private var descriptionText: String = ""
+    @State private var descriptionSaveTask: Task<Void, Never>?
+    @FocusState private var isDescriptionFocused: Bool
     
     init(asset: IndexedAsset, appState: AppState) {
         self.asset = asset
         self.appState = appState
         self._currentAssetType = State(initialValue: asset.assetType)
-        self._caption = State(initialValue: asset.caption ?? "")
+        self._descriptionText = State(initialValue: asset.description ?? "")
     }
     
     var body: some View {
@@ -39,8 +39,8 @@ struct PhotoDetailView: View {
                     
                     // Info and tags
                     VStack(spacing: 24) {
-                        // Caption section
-                        captionSection
+                        // Description section
+                        descriptionSection
                         
                         // Type selector
                         typeSection
@@ -96,31 +96,31 @@ struct PhotoDetailView: View {
             .task {
                 await loadImage()
                 await loadTags()
-                await loadCaption()
+                await loadDescription()
             }
         }
     }
     
-    // MARK: - Caption Section
+    // MARK: - Description Section
     
-    private var captionSection: some View {
+    private var descriptionSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Caption")
+            Text("Description")
                 .font(.headline)
             
-            TextField("Add a caption...", text: $caption)
+            TextField("Add a description...", text: $descriptionText)
                 .padding()
                 .background(Color(.secondarySystemGroupedBackground))
                 .clipShape(.rect(cornerRadius: 12))
-                .focused($isCaptionFocused)
+                .focused($isDescriptionFocused)
                 .submitLabel(.done)
                 .onSubmit {
-                    isCaptionFocused = false
-                    captionSaveTask?.cancel()
-                    Task { await saveCaption() }
+                    isDescriptionFocused = false
+                    descriptionSaveTask?.cancel()
+                    Task { await saveDescription() }
                 }
-                .onChange(of: caption) { _, _ in
-                    debounceSaveCaption()
+                .onChange(of: descriptionText) { _, _ in
+                    debounceSaveDescription()
                 }
         }
     }
@@ -312,13 +312,13 @@ struct PhotoDetailView: View {
         }
     }
     
-    private func loadCaption() async {
+    private func loadDescription() async {
         do {
             if let freshAsset = try appState.database.fetchAsset(byLocalIdentifier: asset.localIdentifier) {
-                caption = freshAsset.caption ?? ""
+                descriptionText = freshAsset.description ?? ""
             }
         } catch {
-            print("Error loading caption: \(error)")
+            print("Error loading description: \(error)")
         }
     }
     
@@ -385,26 +385,26 @@ struct PhotoDetailView: View {
         }
     }
     
-    private func debounceSaveCaption() {
-        captionSaveTask?.cancel()
-        captionSaveTask = Task {
+    private func debounceSaveDescription() {
+        descriptionSaveTask?.cancel()
+        descriptionSaveTask = Task {
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
-            await saveCaption()
+            await saveDescription()
         }
     }
     
-    private func saveCaption() async {
+    private func saveDescription() async {
         // Fetch fresh asset from database to get latest state
         guard let freshAsset = try? appState.database.fetchAsset(byLocalIdentifier: asset.localIdentifier) else {
-            print("Error saving caption: asset not found")
+            print("Error saving description: asset not found")
             return
         }
         
         do {
-            try await appState.saveCaption(caption, for: freshAsset)
+            try await appState.saveDescription(descriptionText, for: freshAsset)
         } catch {
-            print("Error saving caption: \(error)")
+            print("Error saving description: \(error)")
         }
     }
     

@@ -319,18 +319,18 @@ final class AppState {
         }
     }
     
-    /// Save a caption for an asset to the local database
-    func saveCaption(_ caption: String?, for asset: IndexedAsset) async throws {
+    /// Save a description for an asset to the local database
+    func saveDescription(_ description: String?, for asset: IndexedAsset) async throws {
         // Normalize empty strings to nil
-        let normalizedCaption = caption?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let finalCaption = (normalizedCaption?.isEmpty ?? true) ? nil : normalizedCaption
+        let normalized = description?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalDescription = (normalized?.isEmpty ?? true) ? nil : normalized
         
         // Save to database
         var mutableAsset = asset
-        mutableAsset.caption = finalCaption
+        mutableAsset.description = finalDescription
         try database.saveAsset(&mutableAsset)
         
-        print("[AppState] Saved caption '\(finalCaption ?? "nil")' to database for asset \(asset.localIdentifier)")
+        print("[AppState] Saved description '\(finalDescription ?? "nil")' to database for asset \(asset.localIdentifier)")
     }
     
     private func handleLibraryChange() async {

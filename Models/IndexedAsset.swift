@@ -27,8 +27,8 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
     var featurePrintData: Data?
     /// DCT-based perceptual hash (pHash) for fast duplicate detection
     var pHashDCT: String?
-    /// Caption synced with iOS Photos
-    var caption: String?
+    /// User-provided description for this photo
+    var description: String?
     var indexedAt: Date
     var needsReindex: Bool
     
@@ -47,7 +47,7 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
         perceptualHash: String? = nil,
         featurePrintData: Data? = nil,
         pHashDCT: String? = nil,
-        caption: String? = nil,
+        description: String? = nil,
         indexedAt: Date = Date(),
         needsReindex: Bool = false
     ) {
@@ -65,7 +65,7 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
         self.perceptualHash = perceptualHash
         self.featurePrintData = featurePrintData
         self.pHashDCT = pHashDCT
-        self.caption = caption
+        self.description = description
         self.indexedAt = indexedAt
         self.needsReindex = needsReindex
     }
@@ -106,7 +106,7 @@ extension IndexedAsset: FetchableRecord, PersistableRecord {
         static let perceptualHash = Column(CodingKeys.perceptualHash)
         static let featurePrintData = Column(CodingKeys.featurePrintData)
         static let pHashDCT = Column(CodingKeys.pHashDCT)
-        static let caption = Column(CodingKeys.caption)
+        static let description = Column(CodingKeys.description)
         static let indexedAt = Column(CodingKeys.indexedAt)
         static let needsReindex = Column(CodingKeys.needsReindex)
     }
