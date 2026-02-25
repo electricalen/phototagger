@@ -237,7 +237,6 @@ struct InboxSprintActionRow: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.large)
             .disabled(selectedCount == 0)
 
             Button {
@@ -247,7 +246,6 @@ struct InboxSprintActionRow: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
-            .controlSize(.large)
         }
         .padding(.vertical, 8)
     }
