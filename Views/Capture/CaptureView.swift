@@ -95,17 +95,7 @@ struct CaptureView: View {
             }
             
             // Capture button
-            HStack(spacing: 40) {
-                // Photo library button
-                Button {
-                    // Open photo picker
-                } label: {
-                    Image(systemName: "photo.on.rectangle")
-                        .font(.title2)
-                        .foregroundStyle(.white)
-                        .frame(width: 50, height: 50)
-                }
-                
+            HStack(spacing: 60) {
                 // Shutter button
                 Button {
                     capturePhoto()
@@ -123,7 +113,7 @@ struct CaptureView: View {
                 
                 // Flip camera button
                 Button {
-                    // Flip camera
+                    CameraManager.shared.switchCamera()
                 } label: {
                     Image(systemName: "camera.rotate")
                         .font(.title2)

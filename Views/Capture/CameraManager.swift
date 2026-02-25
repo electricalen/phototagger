@@ -33,6 +33,7 @@ class CameraManager: NSObject {
     private var photoOutput: AVCapturePhotoOutput?
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private var captureCompletion: ((UIImage?) -> Void)?
+    private var currentPosition: AVCaptureDevice.Position = .back
     
     private override init() {
         super.init()
@@ -97,6 +98,35 @@ class CameraManager: NSObject {
         
         let settings = AVCapturePhotoSettings()
         output.capturePhoto(with: settings, delegate: self)
+    }
+    
+    func switchCamera() {
+        guard let session = captureSession else { return }
+        
+        let newPosition: AVCaptureDevice.Position = currentPosition == .back ? .front : .back
+        
+        guard let newCamera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: newPosition),
+              let newInput = try? AVCaptureDeviceInput(device: newCamera) else {
+            return
+        }
+        
+        Task.detached { [session, newInput] in
+            session.beginConfiguration()
+            
+            // Remove existing input
+            for input in session.inputs {
+                session.removeInput(input)
+            }
+            
+            // Add new input
+            if session.canAddInput(newInput) {
+                session.addInput(newInput)
+            }
+            
+            session.commitConfiguration()
+        }
+        
+        currentPosition = newPosition
     }
 }
 
