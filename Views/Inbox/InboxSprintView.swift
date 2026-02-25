@@ -14,7 +14,7 @@ struct InboxSprintView: View {
 
     @State private var model: InboxSprintModel
     @State private var currentImage: UIImage?
-    @State private var isImageLoading = false
+    @State private var preloadedImages: [Int64: UIImage] = [:]
     @State private var showingCreateTag = false
     @State private var showingFullScreen = false
     @State private var swipeOffset: CGFloat = 0
@@ -46,7 +46,6 @@ struct InboxSprintView: View {
             } else {
                 InboxSprintImageCard(
                     image: currentImage,
-                    isLoading: isImageLoading,
                     swipeOffset: $swipeOffset,
                     canGoBack: model.canGoBack,
                     canGoForward: model.canGoForward,
@@ -93,9 +92,13 @@ struct InboxSprintView: View {
         }
         .task {
             await model.loadQueue()
+            preloadAdjacentImages()
         }
         .task(id: model.currentAsset?.id) {
             await loadCurrentImage()
+        }
+        .onChange(of: model.currentIndex) {
+            preloadAdjacentImages()
         }
         .sheet(isPresented: $showingCreateTag) {
             CreateTagSheet(appState: appState)
@@ -108,17 +111,66 @@ struct InboxSprintView: View {
     }
 
     private func loadCurrentImage() async {
-        currentImage = nil
-        guard let asset = model.currentAsset,
+        guard let asset = model.currentAsset, let assetId = asset.id else {
+            currentImage = nil
+            return
+        }
+
+        // Check if we have a preloaded image
+        if let preloaded = preloadedImages[assetId] {
+            currentImage = preloaded
+            return
+        }
+
+        guard let phAsset = appState.photoLibrary.fetchAsset(identifier: asset.localIdentifier) else {
+            currentImage = nil
+            return
+        }
+
+        let size = CGSize(width: 1600, height: 1600)
+        if let newImage = await appState.photoLibrary.requestThumbnail(for: phAsset, targetSize: size, contentMode: .aspectFit) {
+            currentImage = newImage
+            preloadedImages[assetId] = newImage
+        }
+    }
+
+    private func preloadAdjacentImages() {
+        Task {
+            // Preload next image
+            if model.currentIndex + 1 < model.queue.count {
+                let nextAsset = model.queue[model.currentIndex + 1]
+                if let assetId = nextAsset.id, preloadedImages[assetId] == nil {
+                    await preloadImage(for: nextAsset)
+                }
+            }
+
+            // Preload previous image
+            if model.currentIndex > 0 {
+                let prevAsset = model.queue[model.currentIndex - 1]
+                if let assetId = prevAsset.id, preloadedImages[assetId] == nil {
+                    await preloadImage(for: prevAsset)
+                }
+            }
+
+            // Clean up old preloaded images (keep only nearby ones)
+            let nearbyIds = Set(
+                model.queue[max(0, model.currentIndex - 2)..<min(model.queue.count, model.currentIndex + 3)]
+                    .compactMap { $0.id }
+            )
+            preloadedImages = preloadedImages.filter { nearbyIds.contains($0.key) }
+        }
+    }
+
+    private func preloadImage(for asset: IndexedAsset) async {
+        guard let assetId = asset.id,
               let phAsset = appState.photoLibrary.fetchAsset(identifier: asset.localIdentifier) else {
             return
         }
 
-        isImageLoading = true
-        defer { isImageLoading = false }
-
         let size = CGSize(width: 1600, height: 1600)
-        currentImage = await appState.photoLibrary.requestThumbnail(for: phAsset, targetSize: size, contentMode: .aspectFit)
+        if let image = await appState.photoLibrary.requestThumbnail(for: phAsset, targetSize: size, contentMode: .aspectFit) {
+            preloadedImages[assetId] = image
+        }
     }
 }
 

@@ -62,7 +62,6 @@ struct InboxSprintHeader: View {
 
 struct InboxSprintImageCard: View {
     let image: UIImage?
-    let isLoading: Bool
     @Binding var swipeOffset: CGFloat
     let canGoBack: Bool
     let canGoForward: Bool
@@ -80,8 +79,6 @@ struct InboxSprintImageCard: View {
                     .resizable()
                     .scaledToFit()
                     .clipShape(.rect(cornerRadius: 16))
-            } else if isLoading {
-                ProgressView()
             } else {
                 ContentUnavailableView(
                     "Image Unavailable",
@@ -134,22 +131,22 @@ struct InboxSprintImageCard: View {
                     let translation = value.translation.width
                     
                     if translation > threshold && canGoBack {
-                        // Swipe right to go back
-                        withAnimation(.easeOut(duration: 0.15)) {
+                        // Swipe right to go back - animate off, then swap
+                        withAnimation(.easeOut(duration: 0.2)) {
                             swipeOffset = 400
                         }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                            swipeOffset = 0
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                             onSwipeRight()
+                            swipeOffset = 0
                         }
                     } else if translation < -threshold && canGoForward {
-                        // Swipe left to go forward
-                        withAnimation(.easeOut(duration: 0.15)) {
+                        // Swipe left to go forward - animate off, then swap
+                        withAnimation(.easeOut(duration: 0.2)) {
                             swipeOffset = -400
                         }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                            swipeOffset = 0
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                             onSwipeLeft()
+                            swipeOffset = 0
                         }
                     } else {
                         // Snap back
