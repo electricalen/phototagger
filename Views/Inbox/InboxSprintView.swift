@@ -18,6 +18,7 @@ struct InboxSprintView: View {
     @State private var showingCreateTag = false
     @State private var showingFullScreen = false
     @State private var swipeOffset: CGFloat = 0
+    @FocusState private var isCaptionFocused: Bool
 
     @Environment(\.dismiss) private var dismiss
 
@@ -53,6 +54,18 @@ struct InboxSprintView: View {
                     onSwipeLeft: { model.goToNext() },
                     onSwipeRight: { model.goToPrevious() }
                 )
+                
+                // Caption field
+                TextField("Caption (optional)", text: $model.currentCaption)
+                    .padding()
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .clipShape(.rect(cornerRadius: 12))
+                    .focused($isCaptionFocused)
+                    .submitLabel(.done)
+                    .onSubmit {
+                        isCaptionFocused = false
+                        Task { await model.saveCurrentCaption() }
+                    }
 
                 InboxSprintActionRow(
                     selectedCount: model.selectedTags.count,

@@ -149,6 +149,13 @@ final class AppDatabase: Sendable {
             try db.create(index: "idx_assets_pHashDCT", on: "indexed_assets", columns: ["pHashDCT"])
         }
 
+        // v6: Photo captions synced with iOS Photos
+        migrator.registerMigration("v6") { db in
+            try db.alter(table: "indexed_assets") { t in
+                t.add(column: "caption", .text)
+            }
+        }
+
         return migrator
     }
 }

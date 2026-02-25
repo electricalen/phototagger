@@ -186,6 +186,8 @@ final class IndexingService {
         return updatedCount
     }
     
+    // MARK: - Caption Sync
+    
     // MARK: - Smart Rules Processing
     
     /// Apply smart rules to an asset

@@ -319,6 +319,20 @@ final class AppState {
         }
     }
     
+    /// Save a caption for an asset to the local database
+    func saveCaption(_ caption: String?, for asset: IndexedAsset) async throws {
+        // Normalize empty strings to nil
+        let normalizedCaption = caption?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalCaption = (normalizedCaption?.isEmpty ?? true) ? nil : normalizedCaption
+        
+        // Save to database
+        var mutableAsset = asset
+        mutableAsset.caption = finalCaption
+        try database.saveAsset(&mutableAsset)
+        
+        print("[AppState] Saved caption '\(finalCaption ?? "nil")' to database for asset \(asset.localIdentifier)")
+    }
+    
     private func handleLibraryChange() async {
         // Sync deletions first, then perform incremental index
         do {

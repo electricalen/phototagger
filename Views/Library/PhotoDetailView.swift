@@ -19,11 +19,15 @@ struct PhotoDetailView: View {
     @State private var showingTagPicker = false
     @State private var showingTypeSheet = false
     @State private var currentAssetType: AssetType
+    @State private var caption: String = ""
+    @State private var captionSaveTask: Task<Void, Never>?
+    @FocusState private var isCaptionFocused: Bool
     
     init(asset: IndexedAsset, appState: AppState) {
         self.asset = asset
         self.appState = appState
         self._currentAssetType = State(initialValue: asset.assetType)
+        self._caption = State(initialValue: asset.caption ?? "")
     }
     
     var body: some View {
@@ -35,6 +39,9 @@ struct PhotoDetailView: View {
                     
                     // Info and tags
                     VStack(spacing: 24) {
+                        // Caption section
+                        captionSection
+                        
                         // Type selector
                         typeSection
                         
@@ -89,7 +96,32 @@ struct PhotoDetailView: View {
             .task {
                 await loadImage()
                 await loadTags()
+                await loadCaption()
             }
+        }
+    }
+    
+    // MARK: - Caption Section
+    
+    private var captionSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Caption")
+                .font(.headline)
+            
+            TextField("Add a caption...", text: $caption)
+                .padding()
+                .background(Color(.secondarySystemGroupedBackground))
+                .clipShape(.rect(cornerRadius: 12))
+                .focused($isCaptionFocused)
+                .submitLabel(.done)
+                .onSubmit {
+                    isCaptionFocused = false
+                    captionSaveTask?.cancel()
+                    Task { await saveCaption() }
+                }
+                .onChange(of: caption) { _, _ in
+                    debounceSaveCaption()
+                }
         }
     }
     
@@ -280,6 +312,16 @@ struct PhotoDetailView: View {
         }
     }
     
+    private func loadCaption() async {
+        do {
+            if let freshAsset = try appState.database.fetchAsset(byLocalIdentifier: asset.localIdentifier) {
+                caption = freshAsset.caption ?? ""
+            }
+        } catch {
+            print("Error loading caption: \(error)")
+        }
+    }
+    
     private func addTag(_ tag: Tag) {
         guard let assetId = asset.id, let tagId = tag.id else { return }
         
@@ -340,6 +382,29 @@ struct PhotoDetailView: View {
             } catch {
                 print("Error saving type: \(error)")
             }
+        }
+    }
+    
+    private func debounceSaveCaption() {
+        captionSaveTask?.cancel()
+        captionSaveTask = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            await saveCaption()
+        }
+    }
+    
+    private func saveCaption() async {
+        // Fetch fresh asset from database to get latest state
+        guard let freshAsset = try? appState.database.fetchAsset(byLocalIdentifier: asset.localIdentifier) else {
+            print("Error saving caption: asset not found")
+            return
+        }
+        
+        do {
+            try await appState.saveCaption(caption, for: freshAsset)
+        } catch {
+            print("Error saving caption: \(error)")
         }
     }
     
