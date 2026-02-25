@@ -7,7 +7,85 @@
 
 import SwiftUI
 
-// MARK: - Browse Tag Search Bar
+// MARK: - Unified Search Bar (supports #tags and description search)
+
+struct BrowseUnifiedSearchBar: View {
+    @Binding var searchText: String
+    let onClear: () -> Void
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            
+            TextField("Search photos... #tag or description", text: $searchText)
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            
+            if !searchText.isEmpty {
+                Button(action: onClear) {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(.systemGray6))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .padding(.horizontal)
+        .padding(.top, 8)
+    }
+}
+
+// MARK: - Tag Autocomplete Suggestions
+
+struct BrowseTagAutocompleteSuggestions: View {
+    let tags: [Tag]
+    let onTagSelected: (Tag) -> Void
+    
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(tags.prefix(8)) { tag in
+                    Button {
+                        onTagSelected(tag)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("#")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.blue)
+                            
+                            Circle()
+                                .fill(Color(hex: tag.colorHex))
+                                .frame(width: 8, height: 8)
+                            
+                            Text(tag.name)
+                                .font(.subheadline)
+                            
+                            if tag.isPinned {
+                                Image(systemName: "star.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.yellow)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.blue.opacity(0.1))
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+        .background(Color(.secondarySystemBackground))
+        .scrollIndicators(.hidden)
+    }
+}
+
+// MARK: - Browse Tag Search Bar (legacy, kept for compatibility)
 
 struct BrowseTagSearchBar: View {
     @Binding var searchText: String
@@ -173,7 +251,7 @@ struct BrowseSelectionToolbar: View {
     }
 }
 
-// MARK: - Browse Prompt View
+// MARK: - Browse Prompt View (legacy)
 
 struct BrowsePromptView: View {
     let taggedAssets: Int
@@ -208,6 +286,151 @@ struct BrowsePromptView: View {
             .padding(.top, 8)
         }
         .padding()
+    }
+}
+
+// MARK: - Unified Prompt View (new)
+
+struct BrowseUnifiedPromptView: View {
+    let taggedAssets: Int
+    let tagCount: Int
+    let topTags: [Tag]
+    let onTagSelected: (Tag) -> Void
+    
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                // Search hints
+                VStack(spacing: 16) {
+                    Image(systemName: "magnifyingglass.circle")
+                        .font(.system(size: 50))
+                        .foregroundStyle(.blue.opacity(0.7))
+                    
+                    VStack(spacing: 8) {
+                        Text("Search Your Photos")
+                            .font(.title2.weight(.semibold))
+                        
+                        Text("Find photos by description or tags")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.top, 32)
+                
+                // Search syntax hints
+                VStack(alignment: .leading, spacing: 12) {
+                    SearchHintRow(
+                        icon: "text.quote",
+                        example: "beach sunset",
+                        description: "Search descriptions"
+                    )
+                    
+                    SearchHintRow(
+                        icon: "tag",
+                        example: "#vacation",
+                        description: "Filter by tag"
+                    )
+                    
+                    SearchHintRow(
+                        icon: "sparkles",
+                        example: "#family beach",
+                        description: "Combine both"
+                    )
+                }
+                .padding(.horizontal, 32)
+                
+                // Top tags quick access
+                if !topTags.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Popular Tags")
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal)
+                        
+                        FlowLayout(spacing: 8) {
+                            ForEach(topTags.prefix(12)) { tag in
+                                Button {
+                                    onTagSelected(tag)
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(Color(hex: tag.colorHex))
+                                            .frame(width: 8, height: 8)
+                                        
+                                        Text(tag.name)
+                                            .font(.subheadline)
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(Color(.tertiarySystemFill))
+                                    .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
+                }
+                
+                // Stats
+                HStack(spacing: 24) {
+                    StatBadge(value: taggedAssets, label: "tagged photos")
+                    StatBadge(value: tagCount, label: "tags")
+                }
+                .padding(.top, 8)
+            }
+            .padding(.bottom, 32)
+        }
+    }
+}
+
+// MARK: - Search Hint Row
+
+private struct SearchHintRow: View {
+    let icon: String
+    let example: String
+    let description: String
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 16))
+                .foregroundStyle(.blue)
+                .frame(width: 24)
+            
+            Text(example)
+                .font(.system(.subheadline, design: .monospaced))
+                .foregroundStyle(.primary)
+            
+            Spacer()
+            
+            Text(description)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .background(Color(.systemGray6))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+// MARK: - Stat Badge
+
+private struct StatBadge: View {
+    let value: Int
+    let label: String
+    
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("\(value)")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.primary)
+            
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

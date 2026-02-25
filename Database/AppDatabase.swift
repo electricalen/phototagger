@@ -156,6 +156,53 @@ final class AppDatabase: Sendable {
             }
         }
 
+        // v7: FTS5 full-text search for descriptions
+        migrator.registerMigration("v7") { db in
+            // Create FTS5 virtual table for fast description search
+            // Using content-less FTS (contentless=delete) for efficiency
+            // We sync content manually for better control
+            try db.execute(sql: """
+                CREATE VIRTUAL TABLE IF NOT EXISTS asset_descriptions_fts USING fts5(
+                    description,
+                    content='indexed_assets',
+                    content_rowid='id',
+                    tokenize='porter unicode61 remove_diacritics 2'
+                )
+                """)
+            
+            // Populate FTS table with existing descriptions
+            try db.execute(sql: """
+                INSERT INTO asset_descriptions_fts(rowid, description)
+                SELECT id, description FROM indexed_assets WHERE description IS NOT NULL
+                """)
+            
+            // Triggers to keep FTS in sync with main table
+            try db.execute(sql: """
+                CREATE TRIGGER IF NOT EXISTS asset_descriptions_ai AFTER INSERT ON indexed_assets 
+                WHEN NEW.description IS NOT NULL
+                BEGIN
+                    INSERT INTO asset_descriptions_fts(rowid, description) VALUES (NEW.id, NEW.description);
+                END
+                """)
+            
+            try db.execute(sql: """
+                CREATE TRIGGER IF NOT EXISTS asset_descriptions_ad AFTER DELETE ON indexed_assets
+                BEGIN
+                    INSERT INTO asset_descriptions_fts(asset_descriptions_fts, rowid, description) 
+                    VALUES ('delete', OLD.id, OLD.description);
+                END
+                """)
+            
+            try db.execute(sql: """
+                CREATE TRIGGER IF NOT EXISTS asset_descriptions_au AFTER UPDATE OF description ON indexed_assets
+                BEGIN
+                    INSERT INTO asset_descriptions_fts(asset_descriptions_fts, rowid, description) 
+                    VALUES ('delete', OLD.id, OLD.description);
+                    INSERT INTO asset_descriptions_fts(rowid, description) VALUES (NEW.id, NEW.description);
+                END
+                """)
+        }
+
         return migrator
     }
 }
@@ -1007,5 +1054,203 @@ extension AppDatabase {
             }
             return counts
         }
+    }
+}
+
+// MARK: - FTS5 Description Search
+
+extension AppDatabase {
+    
+    /// Represents a parsed search query with tags and description terms
+    struct ParsedSearchQuery {
+        var tags: [String]        // Tags prefixed with #
+        var descriptionTerms: String  // Free text for description search
+        
+        var isEmpty: Bool {
+            tags.isEmpty && descriptionTerms.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+    }
+    
+    /// Parses search text into tags (prefixed with #) and description terms
+    /// Example: "#vacation beach sunset" -> tags: ["vacation"], description: "beach sunset"
+    func parseSearchQuery(_ searchText: String) -> ParsedSearchQuery {
+        var tags: [String] = []
+        var descriptionParts: [String] = []
+        
+        let words = searchText.components(separatedBy: .whitespaces)
+        for word in words {
+            let trimmed = word.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { continue }
+            
+            if trimmed.hasPrefix("#") {
+                let tagName = String(trimmed.dropFirst())
+                if !tagName.isEmpty {
+                    tags.append(tagName)
+                }
+            } else {
+                descriptionParts.append(trimmed)
+            }
+        }
+        
+        return ParsedSearchQuery(
+            tags: tags,
+            descriptionTerms: descriptionParts.joined(separator: " ")
+        )
+    }
+    
+    /// High-performance search using FTS5 for descriptions
+    /// Supports fuzzy matching via porter stemming and prefix matching
+    func searchAssetsByDescription(_ query: String, limit: Int = 200) throws -> [IndexedAsset] {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return [] }
+        
+        return try dbWriter.read { db in
+            // Build FTS5 query with prefix matching for instant search
+            // Add * suffix to each word for prefix matching
+            let ftsQuery = trimmed
+                .components(separatedBy: .whitespaces)
+                .filter { !$0.isEmpty }
+                .map { "\($0)*" }
+                .joined(separator: " ")
+            
+            guard !ftsQuery.isEmpty else { return [] }
+            
+            // Use FTS5 MATCH with ranking by bm25
+            let sql = """
+                SELECT indexed_assets.*, bm25(asset_descriptions_fts) as rank
+                FROM indexed_assets
+                INNER JOIN asset_descriptions_fts ON asset_descriptions_fts.rowid = indexed_assets.id
+                WHERE asset_descriptions_fts MATCH ?
+                ORDER BY rank
+                LIMIT ?
+                """
+            
+            return try IndexedAsset.fetchAll(db, sql: sql, arguments: [ftsQuery, limit])
+        }
+    }
+    
+    /// Combined search: tags (prefixed with #) and description (free text)
+    /// Returns assets matching ALL specified tags AND matching description terms
+    func searchAssetsCombined(_ searchText: String, limit: Int = 200) throws -> [IndexedAsset] {
+        let parsed = parseSearchQuery(searchText)
+        
+        if parsed.isEmpty {
+            return []
+        }
+        
+        return try dbWriter.read { db in
+            var assetIds: Set<Int64>? = nil
+            
+            // First: Filter by tags if any
+            if !parsed.tags.isEmpty {
+                var tagMatchedIds = Set<Int64>()
+                var isFirst = true
+                
+                for tagName in parsed.tags {
+                    // Find tag IDs matching this name (case-insensitive prefix match)
+                    let matchingTagIds = try Int64.fetchAll(db, sql: """
+                        SELECT id FROM tags WHERE name LIKE ? COLLATE NOCASE
+                        """, arguments: ["\(tagName)%"])
+                    
+                    guard !matchingTagIds.isEmpty else {
+                        // No matching tags found, return empty
+                        return []
+                    }
+                    
+                    // Find assets with any of these matching tags
+                    let placeholders = matchingTagIds.map { _ in "?" }.joined(separator: ",")
+                    let matchedAssetIds = try Int64.fetchSet(db, sql: """
+                        SELECT DISTINCT assetId FROM asset_tags WHERE tagId IN (\(placeholders))
+                        """, arguments: StatementArguments(matchingTagIds))
+                    
+                    if isFirst {
+                        tagMatchedIds = matchedAssetIds
+                        isFirst = false
+                    } else {
+                        // AND logic: intersect with previous results
+                        tagMatchedIds.formIntersection(matchedAssetIds)
+                    }
+                    
+                    if tagMatchedIds.isEmpty {
+                        return []
+                    }
+                }
+                
+                assetIds = tagMatchedIds
+            }
+            
+            // Second: Filter by description if any
+            if !parsed.descriptionTerms.isEmpty {
+                let ftsQuery = parsed.descriptionTerms
+                    .components(separatedBy: .whitespaces)
+                    .filter { !$0.isEmpty }
+                    .map { "\($0)*" }
+                    .joined(separator: " ")
+                
+                if !ftsQuery.isEmpty {
+                    let descriptionMatchedIds = try Int64.fetchSet(db, sql: """
+                        SELECT rowid FROM asset_descriptions_fts WHERE asset_descriptions_fts MATCH ?
+                        """, arguments: [ftsQuery])
+                    
+                    if let existingIds = assetIds {
+                        // AND with tag results
+                        assetIds = existingIds.intersection(descriptionMatchedIds)
+                    } else {
+                        assetIds = descriptionMatchedIds
+                    }
+                }
+            }
+            
+            guard let finalIds = assetIds, !finalIds.isEmpty else {
+                return []
+            }
+            
+            // Fetch the matching assets
+            let sortedIds = Array(finalIds.prefix(limit))
+            let placeholders = sortedIds.map { _ in "?" }.joined(separator: ",")
+            
+            return try IndexedAsset.fetchAll(db, sql: """
+                SELECT * FROM indexed_assets 
+                WHERE id IN (\(placeholders))
+                ORDER BY creationDate DESC
+                """, arguments: StatementArguments(sortedIds))
+        }
+    }
+    
+    /// Instant search optimized for typing - very fast, used for live results
+    /// Uses FTS5 prefix matching for near-zero latency
+    func instantSearch(_ searchText: String, limit: Int = 100) throws -> (assets: [IndexedAsset], matchingTags: [Tag]) {
+        let parsed = parseSearchQuery(searchText)
+        
+        var matchingTags: [Tag] = []
+        var assets: [IndexedAsset] = []
+        
+        try dbWriter.read { db in
+            // Find matching tags for the last incomplete tag (for autocomplete)
+            if let lastTag = parsed.tags.last, !lastTag.isEmpty {
+                matchingTags = try Tag
+                    .filter(Tag.Columns.name.like("\(lastTag)%"))
+                    .order(Tag.Columns.isPinned.desc, Tag.Columns.name)
+                    .limit(10)
+                    .fetchAll(db)
+            }
+            
+            // Also search tags if there's description text that might be a tag
+            if !parsed.descriptionTerms.isEmpty && matchingTags.isEmpty {
+                let firstWord = parsed.descriptionTerms.components(separatedBy: .whitespaces).first ?? ""
+                if !firstWord.isEmpty {
+                    matchingTags = try Tag
+                        .filter(Tag.Columns.name.like("\(firstWord)%"))
+                        .order(Tag.Columns.isPinned.desc, Tag.Columns.name)
+                        .limit(5)
+                        .fetchAll(db)
+                }
+            }
+        }
+        
+        // Get matching assets
+        assets = try searchAssetsCombined(searchText, limit: limit)
+        
+        return (assets, matchingTags)
     }
 }

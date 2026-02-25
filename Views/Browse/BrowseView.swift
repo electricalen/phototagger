@@ -8,21 +8,21 @@
 import SwiftUI
 import Photos
 
-/// Browse view for searching and viewing tagged photos
-/// Features instant tag-based search as you type
+/// Browse view for searching photos by description and tags
+/// Features instant FTS5-powered search with near-zero latency
+/// Use #tagname to filter by tags, free text searches descriptions
 struct BrowseView: View {
     @Bindable var appState: AppState
     
     @State private var searchText = ""
     @State private var assets: [IndexedAsset] = []
     @State private var taggedAssetIds: Set<Int64> = []
-    @State private var isLoading = false
     @State private var selectedAsset: IndexedAsset?
     @State private var showingTagSheet = false
     @State private var showingAllTags = false
     @State private var matchingTags: [Tag] = []
-    @State private var selectedTags: [Tag] = []
     @State private var searchTask: Task<Void, Never>?
+    @State private var hasSearched = false
     
     private let columns = [
         GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 2)
@@ -31,58 +31,46 @@ struct BrowseView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                // Tag search input
-                BrowseTagSearchBar(
+                // Unified search bar
+                BrowseUnifiedSearchBar(
                     searchText: $searchText,
-                    onSubmit: {
-                        if let firstTag = matchingTags.first {
-                            addTag(firstTag)
-                        }
-                    },
                     onClear: {
                         searchText = ""
+                        assets = []
                         matchingTags = []
+                        hasSearched = false
                     }
                 )
                 .onChange(of: searchText) { _, newValue in
-                    searchTagsInstant(query: newValue)
+                    performInstantSearch(query: newValue)
                 }
                 
-                // Selected tags chips
-                if !selectedTags.isEmpty {
-                    BrowseSelectedTagsBar(
-                        selectedTags: selectedTags,
-                        onRemoveTag: { removeTag($0) },
-                        onClearAll: {
-                            selectedTags.removeAll()
-                            assets = []
+                // Tag suggestions when typing #tags
+                if !matchingTags.isEmpty {
+                    BrowseTagAutocompleteSuggestions(
+                        tags: matchingTags,
+                        onTagSelected: { tag in
+                            insertTagIntoSearch(tag)
                         }
-                    )
-                }
-                
-                // Tag suggestions (when typing or showing top tags)
-                if shouldShowTagSuggestions {
-                    BrowseTagSuggestions(
-                        tags: suggestionTags,
-                        excludedTags: selectedTags,
-                        onTagSelected: { addTag($0) }
                     )
                 }
                 
                 // Results
                 ZStack {
-                    if isLoading {
-                        ProgressView()
-                            .scaleEffect(1.2)
-                    } else if selectedTags.isEmpty {
-                        BrowsePromptView(
+                    if !hasSearched && searchText.isEmpty {
+                        BrowseUnifiedPromptView(
                             taggedAssets: appState.statistics.taggedAssets,
-                            tagCount: appState.tags.count
+                            tagCount: appState.tags.count,
+                            topTags: appState.topTags,
+                            onTagSelected: { tag in
+                                searchText = "#\(tag.name) "
+                            }
                         )
-                    } else if assets.isEmpty {
+                    } else if hasSearched && assets.isEmpty {
                         BrowseNoResultsView {
-                            selectedTags.removeAll()
+                            searchText = ""
                             assets = []
+                            hasSearched = false
                         }
                     } else {
                         resultsGrid
@@ -101,7 +89,7 @@ struct BrowseView: View {
                 QuickTagSheet(appState: appState, onDone: {
                     showingTagSheet = false
                     appState.exitSelectionMode()
-                    Task { await performSearch() }
+                    performInstantSearch(query: searchText)
                 })
             }
             .sheet(isPresented: $showingAllTags) {
@@ -127,11 +115,39 @@ struct BrowseView: View {
     private var resultsGrid: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                // Results count
+                // Results count and parsed query info
                 HStack {
-                    Text("\(assets.count) photos")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    let parsed = appState.database.parseSearchQuery(searchText)
+                    if !parsed.tags.isEmpty || !parsed.descriptionTerms.isEmpty {
+                        HStack(spacing: 4) {
+                            Text("\(assets.count) photos")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            
+                            if !parsed.tags.isEmpty {
+                                Text("•")
+                                    .foregroundStyle(.tertiary)
+                                ForEach(parsed.tags, id: \.self) { tagName in
+                                    Text("#\(tagName)")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(.blue)
+                                }
+                            }
+                            
+                            if !parsed.descriptionTerms.isEmpty {
+                                Text("•")
+                                    .foregroundStyle(.tertiary)
+                                Text("\"\(parsed.descriptionTerms)\"")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    } else {
+                        Text("\(assets.count) photos")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                     
                     Spacer()
                     
@@ -200,16 +216,6 @@ struct BrowseView: View {
         }
     }
     
-    // MARK: - Computed Properties
-    
-    private var shouldShowTagSuggestions: Bool {
-        !suggestionTags.isEmpty
-    }
-
-    private var suggestionTags: [Tag] {
-        searchText.isEmpty ? appState.topTags : matchingTags
-    }
-    
     // MARK: - Actions
     
     private func handleTap(on asset: IndexedAsset) {
@@ -231,76 +237,64 @@ struct BrowseView: View {
         }
     }
     
-    /// Instant tag search as user types (debounced)
-    private func searchTagsInstant(query: String) {
+    /// Instant search with minimal debounce for high performance
+    private func performInstantSearch(query: String) {
         searchTask?.cancel()
         
-        guard !query.isEmpty else {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else {
+            assets = []
             matchingTags = []
+            hasSearched = false
             return
         }
         
         searchTask = Task {
-            // Small delay for debouncing rapid typing
-            try? await Task.sleep(for: .milliseconds(50))
+            // Minimal debounce (30ms) for very fast typing without lag
+            try? await Task.sleep(for: .milliseconds(30))
             
             guard !Task.isCancelled else { return }
             
             do {
-                matchingTags = try appState.database.searchTagsByName(query)
+                let result = try appState.database.instantSearch(trimmed, limit: 200)
+                
+                guard !Task.isCancelled else { return }
+                
+                assets = result.assets
+                matchingTags = result.matchingTags
+                hasSearched = true
+                
+                // Get tagged status for display
+                let assetIds = assets.compactMap { $0.id }
+                if !assetIds.isEmpty {
+                    let counts = try appState.database.fetchTagCounts(for: assetIds)
+                    taggedAssetIds = Set(counts.filter { $0.value > 0 }.keys)
+                } else {
+                    taggedAssetIds = []
+                }
             } catch {
-                print("Error searching tags: \(error)")
+                print("Error in instant search: \(error)")
             }
         }
     }
     
-    private func addTag(_ tag: Tag) {
-        guard !selectedTags.contains(tag) else { return }
+    /// Insert a selected tag into the search text
+    private func insertTagIntoSearch(_ tag: Tag) {
+        let parsed = appState.database.parseSearchQuery(searchText)
         
-        selectedTags.append(tag)
-        searchText = ""
+        // Replace the last incomplete tag with the full tag
+        var newTags = parsed.tags.dropLast()
+        newTags.append(tag.name)
+        
+        // Rebuild search text
+        var newSearchText = newTags.map { "#\($0)" }.joined(separator: " ")
+        if !parsed.descriptionTerms.isEmpty {
+            newSearchText += " \(parsed.descriptionTerms)"
+        }
+        newSearchText += " "
+        
+        searchText = newSearchText
         matchingTags = []
-        
-        Task {
-            await performSearch()
-        }
-    }
-    
-    private func removeTag(_ tag: Tag) {
-        selectedTags.removeAll { $0.id == tag.id }
-        
-        if selectedTags.isEmpty {
-            assets = []
-        } else {
-            Task {
-                await performSearch()
-            }
-        }
-    }
-    
-    private func performSearch() async {
-        guard !selectedTags.isEmpty else {
-            assets = []
-            return
-        }
-        
-        isLoading = true
-        
-        do {
-            let tagNames = selectedTags.map { $0.name }
-            assets = try appState.database.searchAssetsByTagNames(tagNames)
-            
-            // Get tagged status
-            let assetIds = assets.compactMap { $0.id }
-            if !assetIds.isEmpty {
-                let counts = try appState.database.fetchTagCounts(for: assetIds)
-                taggedAssetIds = Set(counts.filter { $0.value > 0 }.keys)
-            }
-        } catch {
-            print("Error searching: \(error)")
-        }
-        
-        isLoading = false
     }
 }
 
