@@ -44,32 +44,16 @@ struct InboxSprintView: View {
                     onExit: { dismiss() }
                 )
             } else {
-                ScrollView {
-                    VStack(alignment: .leading) {
-                        InboxSprintImageCard(
-                            image: currentImage,
-                            isLoading: isImageLoading,
-                            swipeOffset: $swipeOffset,
-                            canGoBack: model.canGoBack,
-                            canGoForward: model.canGoForward,
-                            onTap: { showingFullScreen = true },
-                            onSwipeLeft: { model.goToNext() },
-                            onSwipeRight: { model.goToPrevious() }
-                        )
-
-                        InboxSprintTagList(
-                            tags: model.quickTags,
-                            selectedTagIds: model.selectedTags,
-                            onTagTapped: { tag in
-                                model.toggleTagSelection(tag)
-                            },
-                            onAddTag: {
-                                showingCreateTag = true
-                            }
-                        )
-                    }
-                }
-                .scrollIndicators(.hidden)
+                InboxSprintImageCard(
+                    image: currentImage,
+                    isLoading: isImageLoading,
+                    swipeOffset: $swipeOffset,
+                    canGoBack: model.canGoBack,
+                    canGoForward: model.canGoForward,
+                    onTap: { showingFullScreen = true },
+                    onSwipeLeft: { model.goToNext() },
+                    onSwipeRight: { model.goToPrevious() }
+                )
 
                 InboxSprintActionRow(
                     selectedCount: model.selectedTags.count,
@@ -80,6 +64,20 @@ struct InboxSprintView: View {
                         Task { await model.skipCurrentAsset() }
                     }
                 )
+
+                ScrollView {
+                    InboxSprintTagList(
+                        tags: model.quickTags,
+                        selectedTagIds: model.selectedTags,
+                        onTagTapped: { tag in
+                            model.toggleTagSelection(tag)
+                        },
+                        onAddTag: {
+                            showingCreateTag = true
+                        }
+                    )
+                }
+                .scrollIndicators(.hidden)
             }
         }
         .padding()

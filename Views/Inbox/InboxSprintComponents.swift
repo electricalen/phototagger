@@ -174,15 +174,18 @@ struct InboxSprintTagList: View {
     let onAddTag: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Select Tags")
-                    .font(.headline)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
                 Spacer()
                 Button("New Tag", systemImage: "plus") {
                     onAddTag()
                 }
                 .font(.subheadline)
+                .foregroundStyle(.secondary)
             }
 
             if tags.isEmpty {
@@ -202,18 +205,19 @@ struct InboxSprintTagList: View {
                         Button {
                             onTagTapped(tag)
                         } label: {
-                            Label(tag.name, systemImage: isSelected ? "checkmark.circle.fill" : "tag")
+                            Label(tag.name, systemImage: isSelected ? "checkmark.circle.fill" : "circle")
                         }
                         .buttonStyle(.bordered)
-                        .tint(Color(hex: tag.colorHex))
+                        .tint(isSelected ? Color(hex: tag.colorHex) : .secondary)
                         .background(
-                            isSelected ? Color(hex: tag.colorHex).opacity(0.2) : Color.clear,
+                            isSelected ? Color(hex: tag.colorHex).opacity(0.15) : Color.clear,
                             in: RoundedRectangle(cornerRadius: 8)
                         )
                     }
                 }
             }
         }
+        .padding(.top, 4)
     }
 }
 
@@ -233,17 +237,22 @@ struct InboxSprintActionRow: View {
                     selectedCount > 0 ? "Apply \(selectedCount) Tag\(selectedCount == 1 ? "" : "s")" : "Apply Tags",
                     systemImage: "checkmark"
                 )
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(selectedCount == 0)
 
-            Button("Skip", systemImage: "forward.fill") {
+            Button {
                 onSkip()
+            } label: {
+                Label("Skip", systemImage: "forward.fill")
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
-
-            Spacer()
+            .controlSize(.large)
         }
+        .padding(.vertical, 8)
     }
 }
 
