@@ -207,6 +207,10 @@ final class AppState {
         authorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         if hasCompletedOnboarding && hasPhotoAccess {
             photoLibrary.startObservingLibraryChanges()
+            
+            // Sync with photo library on app launch to handle changes while app was closed
+            // This removes deleted photos, updates modified photos, and adds new photos
+            await syncWithPhotoLibrary()
         }
         
         do {
@@ -277,16 +281,65 @@ final class AppState {
         }
     }
     
+    /// Syncs photos that have been modified since they were indexed
+    /// Updates metadata like modification date, dimensions (after edit), etc.
+    private func syncModifiedPhotos() async throws {
+        try await indexingService.syncModifiedPhotos()
+    }
+    
+    /// Full sync with photo library - call on app launch to handle changes while app was closed
+    /// This removes deleted photos, updates modified photos, and adds new photos
+    func syncWithPhotoLibrary() async {
+        guard hasPhotoAccess else { return }
+        
+        do {
+            // 1. Remove assets that no longer exist in the photo library
+            let deleted = try await indexingService.syncDeletions()
+            if deleted > 0 {
+                print("[AppState] Removed \(deleted) deleted photos from index")
+            }
+            
+            // 2. Update any photos that were modified since last indexed
+            let updated = try await indexingService.syncModifiedPhotos()
+            if updated > 0 {
+                print("[AppState] Updated \(updated) modified photos in index")
+            }
+            
+            // 3. Add any new photos
+            if let lastDate = lastIndexDate {
+                try await indexingService.performIncrementalIndex(since: lastDate)
+            } else {
+                try await indexingService.performFullIndex()
+            }
+            
+            lastIndexDate = Date()
+            await refreshStatistics()
+        } catch {
+            print("Error syncing with photo library: \(error)")
+        }
+    }
+    
     private func handleLibraryChange() async {
-        // Perform incremental index on library changes
-        if let lastDate = lastIndexDate {
-            do {
+        // Sync deletions first, then perform incremental index
+        do {
+            // Remove assets that no longer exist in the photo library
+            let deleted = try await indexingService.syncDeletions()
+            if deleted > 0 {
+                print("[AppState] Synced \(deleted) deleted photos")
+            }
+            
+            // Update any modified photos
+            try await syncModifiedPhotos()
+            
+            // Then add any new photos
+            if let lastDate = lastIndexDate {
                 try await indexingService.performIncrementalIndex(since: lastDate)
                 lastIndexDate = Date()
-                await refreshStatistics()
-            } catch {
-                print("Error handling library change: \(error)")
             }
+            
+            await refreshStatistics()
+        } catch {
+            print("Error handling library change: \(error)")
         }
     }
     

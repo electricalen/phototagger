@@ -53,6 +53,7 @@ struct ScreenshotsView: View {
             }
         }
         .navigationTitle("Screenshots (\(screenshots.count))")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !screenshots.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {

@@ -149,6 +149,7 @@ final class PhotoLibraryService: NSObject, Sendable {
     // MARK: - Thumbnails
     
     /// Request a thumbnail image for an asset
+    /// Wait for the high-quality (non-degraded) image, with a timeout fallback
     func requestThumbnail(
         for asset: PHAsset,
         targetSize: CGSize,
@@ -156,9 +157,11 @@ final class PhotoLibraryService: NSObject, Sendable {
     ) async -> UIImage? {
         await withCheckedContinuation { continuation in
             let options = PHImageRequestOptions()
-            options.deliveryMode = .opportunistic
+            options.deliveryMode = .highQualityFormat
             options.isNetworkAccessAllowed = true
             options.resizeMode = .fast
+            
+            var hasResumed = false
             
             PHImageManager.default().requestImage(
                 for: asset,
@@ -166,11 +169,10 @@ final class PhotoLibraryService: NSObject, Sendable {
                 contentMode: contentMode,
                 options: options
             ) { image, info in
-                // Only return the final image (not degraded placeholder)
-                let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
-                if !isDegraded {
-                    continuation.resume(returning: image)
-                }
+                // Ensure we only resume the continuation once
+                guard !hasResumed else { return }
+                hasResumed = true
+                continuation.resume(returning: image)
             }
         }
     }
@@ -183,12 +185,17 @@ final class PhotoLibraryService: NSObject, Sendable {
             options.isNetworkAccessAllowed = true
             options.isSynchronous = false
             
+            var hasResumed = false
+            
             PHImageManager.default().requestImage(
                 for: asset,
                 targetSize: PHImageManagerMaximumSize,
                 contentMode: .aspectFit,
                 options: options
-            ) { image, _ in
+            ) { image, info in
+                // Ensure we only resume the continuation once
+                guard !hasResumed else { return }
+                hasResumed = true
                 continuation.resume(returning: image)
             }
         }

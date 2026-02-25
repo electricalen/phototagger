@@ -135,6 +135,57 @@ final class IndexingService {
         return try database.deleteAssets(notIn: libraryIdentifiers)
     }
     
+    // MARK: - Sync Modifications
+    
+    /// Updates indexed assets whose underlying PHAsset has been modified since indexing
+    /// Returns the number of assets that were updated
+    @discardableResult
+    func syncModifiedPhotos() async throws -> Int {
+        let indexedAssets = try database.fetchAllAssets()
+        guard !indexedAssets.isEmpty else { return 0 }
+        
+        // Batch fetch PHAssets for all indexed identifiers
+        let identifiers = indexedAssets.map { $0.localIdentifier }
+        let fetchResult = photoLibrary.fetchAssets(identifiers: identifiers)
+        
+        // Create a map of localIdentifier to PHAsset for quick lookup
+        var phAssetMap: [String: PHAsset] = [:]
+        fetchResult.enumerateObjects { asset, _, _ in
+            phAssetMap[asset.localIdentifier] = asset
+        }
+        
+        var updatedCount = 0
+        
+        for var indexedAsset in indexedAssets {
+            guard let phAsset = phAssetMap[indexedAsset.localIdentifier] else {
+                // Asset no longer exists - will be handled by syncDeletions
+                continue
+            }
+            
+            // Check if the photo was modified after it was indexed
+            if let phModDate = phAsset.modificationDate,
+               let indexedModDate = indexedAsset.modificationDate,
+               phModDate > indexedModDate {
+                // Update the indexed asset with current metadata
+                indexedAsset.modificationDate = phAsset.modificationDate
+                indexedAsset.pixelWidth = phAsset.pixelWidth
+                indexedAsset.pixelHeight = phAsset.pixelHeight
+                indexedAsset.duration = phAsset.duration
+                indexedAsset.mediaSubtypes = Int(phAsset.mediaSubtypes.rawValue)
+                
+                // Clear hashes since the image content may have changed
+                indexedAsset.perceptualHash = nil
+                indexedAsset.featurePrintData = nil
+                indexedAsset.pHashDCT = nil
+                
+                try database.saveAsset(&indexedAsset)
+                updatedCount += 1
+            }
+        }
+        
+        return updatedCount
+    }
+    
     // MARK: - Smart Rules Processing
     
     /// Apply smart rules to an asset

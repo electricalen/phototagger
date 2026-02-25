@@ -73,6 +73,7 @@ struct LargeVideosView: View {
             }
         }
         .navigationTitle("Large Videos")
+        .navigationBarTitleDisplayMode(.inline)
         .alert("Delete Selected Videos?", isPresented: $showingDeleteConfirmation) {
             Button("Cancel", role: .cancel) {}
             Button("Delete \(selectedForDeletion.count) Videos", role: .destructive) {

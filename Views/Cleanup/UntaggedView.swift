@@ -59,6 +59,7 @@ struct UntaggedView: View {
             }
         }
         .navigationTitle("Untagged (\(untaggedAssets.count))")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !untaggedAssets.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
