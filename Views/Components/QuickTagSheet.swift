@@ -272,7 +272,7 @@ struct QuickTagSheet: View {
                     // Get asset and update type
                     if var asset = try? appState.database.fetchAllAssets().first(where: { $0.id == assetId }) {
                         asset.assetType = type
-                        try? appState.database.saveAsset(&asset)
+                        _ = try? appState.database.saveAsset(&asset)
                     }
                 }
             }

@@ -650,30 +650,19 @@ struct HighlightedText: View {
             }
         }
         
-        // Build attributed text
-        var result = Text("")
-        var currentIndex = text.startIndex
-        
+        // Build attributed string with highlights
+        var attributed = AttributedString(text)
+
         for range in mergedRanges {
-            // Add text before highlight
-            if currentIndex < range.lowerBound {
-                result = result + Text(text[currentIndex..<range.lowerBound])
-            }
-            
-            // Add highlighted text
-            result = result + Text(text[range])
-                .fontWeight(.semibold)
-                .foregroundStyle(.blue)
-            
-            currentIndex = range.upperBound
+            let startOffset = text.distance(from: text.startIndex, to: range.lowerBound)
+            let endOffset = text.distance(from: text.startIndex, to: range.upperBound)
+            let attrStart = attributed.index(attributed.startIndex, offsetByCharacters: startOffset)
+            let attrEnd = attributed.index(attributed.startIndex, offsetByCharacters: endOffset)
+            attributed[attrStart..<attrEnd].font = .body.weight(.semibold)
+            attributed[attrStart..<attrEnd].foregroundColor = .blue
         }
-        
-        // Add remaining text
-        if currentIndex < text.endIndex {
-            result = result + Text(text[currentIndex..<text.endIndex])
-        }
-        
-        return result
+
+        return Text(attributed)
     }
 }
 // MARK: - Browse Popular Tag Chip

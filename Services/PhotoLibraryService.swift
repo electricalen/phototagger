@@ -222,7 +222,7 @@ final class PhotoLibraryService: NSObject, Sendable {
 
     private nonisolated static func saveImageDataToPhotoLibrary(_ imageData: Data) async throws -> String? {
         try await withCheckedThrowingContinuation { continuation in
-            var localIdentifier: String?
+            nonisolated(unsafe) var localIdentifier: String?
 
             PHPhotoLibrary.shared().performChanges({
                 let request = PHAssetCreationRequest.forAsset()
