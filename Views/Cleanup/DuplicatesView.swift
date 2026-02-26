@@ -81,7 +81,7 @@ struct DuplicatesView: View {
                     )
                 } else {
                     List {
-                        ForEach(duplicateGroups.enumerated(), id: \.offset) { index, group in
+                        ForEach(Array(duplicateGroups.enumerated()), id: \.offset) { index, group in
                             Section("Group \(index + 1) (\(group.count) similar)") {
                                 let groupHasSelection = groupHasCheckedItem(group: group)
                                 ForEach(group) { asset in
