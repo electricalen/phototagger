@@ -211,21 +211,15 @@ struct PhotoDetailView: View {
                 .buttonStyle(.plain)
             } else {
                 FlowLayout(spacing: 8) {
-                    ForEach(assetTags) { tag in
+                    ForEach(assetTags, id: \.id) { tag in
                         TagChip(tag: tag) {
                             removeTag(tag)
                         }
+                        .id(tag.id)
                     }
                     
-                    Button {
+                    AddTagButton {
                         showingTagPicker = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.caption)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(Color(.tertiarySystemFill))
-                            .clipShape(.capsule)
                     }
                 }
                 .padding()
@@ -244,22 +238,11 @@ struct PhotoDetailView: View {
                     FlowLayout(spacing: 8) {
                         ForEach(appState.pinnedTags.filter { tag in
                             !assetTags.contains(where: { $0.id == tag.id })
-                        }) { tag in
-                            Button {
+                        }, id: \.id) { tag in
+                            QuickAddTagChip(tag: tag) {
                                 addTag(tag)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "plus")
-                                        .font(.caption2)
-                                    Text(tag.name)
-                                        .font(.caption)
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(Color(hex: tag.colorHex).opacity(0.2))
-                                .foregroundStyle(Color(hex: tag.colorHex))
-                                .clipShape(.capsule)
                             }
+                            .id(tag.id)
                         }
                     }
                 }
@@ -463,6 +446,50 @@ private struct PhotoDetailMetadataRow: View {
             Text(value)
         }
         .padding()
+    }
+}
+
+// MARK: - Quick Add Tag Chip
+
+private struct QuickAddTagChip: View {
+    let tag: Tag
+    let onTap: () -> Void
+    
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "plus")
+                .font(.caption2)
+            Text(tag.name)
+                .font(.caption)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color(hex: tag.colorHex).opacity(0.2))
+        .foregroundStyle(Color(hex: tag.colorHex))
+        .clipShape(.capsule)
+        .contentShape(.capsule)
+        .onTapGesture {
+            onTap()
+        }
+    }
+}
+
+// MARK: - Add Tag Button
+
+private struct AddTagButton: View {
+    let onTap: () -> Void
+    
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.caption)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(.tertiarySystemFill))
+            .clipShape(.capsule)
+            .contentShape(.capsule)
+            .onTapGesture {
+                onTap()
+            }
     }
 }
 

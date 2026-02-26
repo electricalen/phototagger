@@ -373,24 +373,11 @@ struct BrowseUnifiedPromptView: View {
                             .padding(.horizontal)
                         
                         FlowLayout(spacing: 8) {
-                            ForEach(topTags.prefix(12)) { tag in
-                                Button {
+                            ForEach(topTags.prefix(12), id: \.id) { tag in
+                                BrowsePopularTagChip(tag: tag) {
                                     onTagSelected(tag)
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Circle()
-                                            .fill(Color(hex: tag.colorHex))
-                                            .frame(width: 8, height: 8)
-                                        
-                                        Text(tag.name)
-                                            .font(.subheadline)
-                                    }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(Color(.tertiarySystemFill))
-                                    .clipShape(Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .id(tag.id)
                             }
                         }
                         .padding(.horizontal)
@@ -689,3 +676,29 @@ struct HighlightedText: View {
         return result
     }
 }
+// MARK: - Browse Popular Tag Chip
+
+private struct BrowsePopularTagChip: View {
+    let tag: Tag
+    let onTap: () -> Void
+    
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(Color(hex: tag.colorHex))
+                .frame(width: 8, height: 8)
+            
+            Text(tag.name)
+                .font(.subheadline)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color(.tertiarySystemFill))
+        .clipShape(Capsule())
+        .contentShape(.capsule)
+        .onTapGesture {
+            onTap()
+        }
+    }
+}
+

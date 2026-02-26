@@ -117,12 +117,15 @@ struct QuickTagSheet: View {
     private var pinnedTagsSection: some View {
         Section("Favorites") {
             FlowLayout(spacing: 8) {
-                ForEach(appState.pinnedTags) { tag in
+                ForEach(appState.pinnedTags, id: \.id) { tag in
+                    let tagId = tag.id ?? 0
+                    let isSelected = selectedTagIds.contains(tagId)
                     TagChipButton(
                         tag: tag,
-                        isSelected: selectedTagIds.contains(tag.id ?? 0),
+                        isSelected: isSelected,
                         onTap: { toggleTag(tag) }
                     )
+                    .id(tagId)
                 }
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
@@ -289,35 +292,36 @@ private struct TagChipButton: View {
     let onTap: () -> Void
     
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(Color(hex: tag.colorHex))
-                    .frame(width: 8, height: 8)
-                
-                Text(tag.name)
-                    .font(.subheadline)
-                
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .font(.caption)
-                }
+        HStack(spacing: 6) {
+            Circle()
+                .fill(Color(hex: tag.colorHex))
+                .frame(width: 8, height: 8)
+            
+            Text(tag.name)
+                .font(.subheadline)
+            
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.caption)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                isSelected
-                ? Color(hex: tag.colorHex).opacity(0.2)
-                : Color(.tertiarySystemFill)
-            )
-            .foregroundStyle(
-                isSelected
-                ? Color(hex: tag.colorHex)
-                : .primary
-            )
-            .clipShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            isSelected
+            ? Color(hex: tag.colorHex).opacity(0.2)
+            : Color(.tertiarySystemFill)
+        )
+        .foregroundStyle(
+            isSelected
+            ? Color(hex: tag.colorHex)
+            : .primary
+        )
+        .clipShape(.capsule)
+        .contentShape(.capsule)
+        .onTapGesture {
+            onTap()
+        }
     }
 }
 

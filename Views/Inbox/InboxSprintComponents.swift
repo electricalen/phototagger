@@ -197,19 +197,14 @@ struct InboxSprintTagList: View {
                 }
             } else {
                 FlowLayout(spacing: 8) {
-                    ForEach(tags) { tag in
+                    ForEach(tags, id: \.id) { tag in
                         let isSelected = tag.id.map { selectedTagIds.contains($0) } ?? false
-                        Button {
-                            onTagTapped(tag)
-                        } label: {
-                            Label(tag.name, systemImage: isSelected ? "checkmark.circle.fill" : "circle")
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(isSelected ? Color(hex: tag.colorHex) : .secondary)
-                        .background(
-                            isSelected ? Color(hex: tag.colorHex).opacity(0.15) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 8)
+                        SprintTagChip(
+                            tag: tag,
+                            isSelected: isSelected,
+                            onTap: { onTagTapped(tag) }
                         )
+                        .id(tag.id)
                     }
                 }
             }
@@ -379,5 +374,28 @@ struct FullScreenImageView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Sprint Tag Chip
+
+private struct SprintTagChip: View {
+    let tag: Tag
+    let isSelected: Bool
+    let onTap: () -> Void
+    
+    var body: some View {
+        Label(tag.name, systemImage: isSelected ? "checkmark.circle.fill" : "circle")
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                isSelected ? Color(hex: tag.colorHex).opacity(0.15) : Color(.tertiarySystemFill),
+                in: RoundedRectangle(cornerRadius: 8)
+            )
+            .foregroundStyle(isSelected ? Color(hex: tag.colorHex) : .secondary)
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .onTapGesture {
+                onTap()
+            }
     }
 }

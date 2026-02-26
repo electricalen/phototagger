@@ -64,25 +64,14 @@ struct CaptureTagSheet: View {
                 if !appState.pinnedTags.isEmpty {
                     Section("Favorites") {
                         FlowLayout(spacing: 8) {
-                            ForEach(appState.pinnedTags) { tag in
+                            ForEach(appState.pinnedTags, id: \.id) { tag in
                                 let isSelected = selectedTags.contains(where: { $0.id == tag.id })
-                                Button {
-                                    toggleTag(tag)
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        if isSelected {
-                                            Image(systemName: "checkmark")
-                                                .font(.caption2)
-                                        }
-                                        Text(tag.name)
-                                            .font(.caption)
-                                    }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .background(Color(hex: tag.colorHex).opacity(isSelected ? 0.4 : 0.2))
-                                    .foregroundStyle(Color(hex: tag.colorHex))
-                                    .clipShape(.capsule)
-                                }
+                                CaptureTagChipView(
+                                    tag: tag,
+                                    isSelected: isSelected,
+                                    onTap: { toggleTag(tag) }
+                                )
+                                .id(tag.id)
                             }
                         }
                     }
@@ -135,3 +124,31 @@ struct CaptureTagSheet: View {
         }
     }
 }
+// MARK: - Capture Tag Chip View
+
+private struct CaptureTagChipView: View {
+    let tag: Tag
+    let isSelected: Bool
+    let onTap: () -> Void
+    
+    var body: some View {
+        HStack(spacing: 4) {
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.caption2)
+            }
+            Text(tag.name)
+                .font(.caption)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color(hex: tag.colorHex).opacity(isSelected ? 0.4 : 0.2))
+        .foregroundStyle(Color(hex: tag.colorHex))
+        .clipShape(.capsule)
+        .contentShape(.capsule)
+        .onTapGesture {
+            onTap()
+        }
+    }
+}
+

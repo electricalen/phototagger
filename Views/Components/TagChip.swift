@@ -19,15 +19,17 @@ struct TagChip: View {
             Text(tag.name)
                 .font(.caption)
             
-            Button(action: onRemove) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.caption)
-            }
+            Image(systemName: "xmark.circle.fill")
+                .font(.caption)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color(hex: tag.colorHex).opacity(0.2))
         .foregroundStyle(Color(hex: tag.colorHex))
         .clipShape(.capsule)
+        .contentShape(.capsule)
+        .onTapGesture {
+            onRemove()
+        }
     }
 }
