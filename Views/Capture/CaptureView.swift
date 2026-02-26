@@ -15,7 +15,7 @@ struct CaptureView: View {
     @State private var showingTagSheet = false
     @State private var selectedTags: [Tag] = []
     @State private var selectedType: AssetType = .general
-    @State private var saveToPhotos = true
+    @State private var descriptionText = ""
     @State private var isSaving = false
     @State private var showingSavedAlert = false
     
@@ -36,30 +36,20 @@ struct CaptureView: View {
                     controlsOverlay
                 }
             }
-            .navigationTitle("Capture")
+            
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if capturedImage == nil {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            // Settings
-                        } label: {
-                            Image(systemName: "gear")
-                        }
-                    }
-                }
-            }
             .sheet(isPresented: $showingTagSheet) {
                 CaptureTagSheet(
                     appState: appState,
                     selectedTags: $selectedTags,
                     selectedType: $selectedType,
-                    saveToPhotos: $saveToPhotos,
+                    descriptionText: $descriptionText,
                     onSave: savePhoto,
                     onCancel: {
                         capturedImage = nil
                         selectedTags = []
                         selectedType = .general
+                        descriptionText = ""
                     }
                 )
             }
@@ -94,9 +84,15 @@ struct CaptureView: View {
                 .padding(.bottom, 16)
             }
             
-            // Capture button
-            HStack(spacing: 60) {
-                // Shutter button
+            // Capture controls
+            HStack {
+                // Empty spacer for balance
+                Spacer()
+                    .frame(width: 50)
+                
+                Spacer()
+                
+                // Shutter button (centered)
                 Button {
                     capturePhoto()
                 } label: {
@@ -111,6 +107,8 @@ struct CaptureView: View {
                     }
                 }
                 
+                Spacer()
+                
                 // Flip camera button
                 Button {
                     CameraManager.shared.switchCamera()
@@ -119,8 +117,11 @@ struct CaptureView: View {
                         .font(.title2)
                         .foregroundStyle(.white)
                         .frame(width: 50, height: 50)
+                        .background(Color.black.opacity(0.3))
+                        .clipShape(Circle())
                 }
             }
+            .padding(.horizontal, 30)
             .padding(.bottom, 30)
         }
     }
@@ -195,29 +196,29 @@ struct CaptureView: View {
         
         Task {
             do {
-                var localIdentifier: String?
-                
-                if saveToPhotos {
-                    localIdentifier = try await appState.photoLibrary.saveImage(image)
+                // Always save to photos
+                guard let localIdentifier = try await appState.photoLibrary.saveImage(image) else {
+                    print("Error: Failed to get local identifier for saved photo")
+                    isSaving = false
+                    return
                 }
                 
-                // If saved to photos, create indexed asset and add tags
-                if let identifier = localIdentifier {
-                    var indexedAsset = IndexedAsset(
-                        localIdentifier: identifier,
-                        creationDate: Date(),
-                        mediaType: 1,
-                        pixelWidth: Int(image.size.width),
-                        pixelHeight: Int(image.size.height),
-                        assetType: selectedType
-                    )
-                    
-                    try appState.database.saveAsset(&indexedAsset)
-                    
-                    if let assetId = indexedAsset.id {
-                        let tagIds = selectedTags.compactMap { $0.id }
-                        try appState.database.assignTags(tagIds, toAsset: assetId)
-                    }
+                // Create indexed asset with description and add tags
+                var indexedAsset = IndexedAsset(
+                    localIdentifier: localIdentifier,
+                    creationDate: Date(),
+                    mediaType: 1,
+                    pixelWidth: Int(image.size.width),
+                    pixelHeight: Int(image.size.height),
+                    assetType: selectedType,
+                    description: descriptionText.isEmpty ? nil : descriptionText
+                )
+                
+                try appState.database.saveAsset(&indexedAsset)
+                
+                if let assetId = indexedAsset.id {
+                    let tagIds = selectedTags.compactMap { $0.id }
+                    try appState.database.assignTags(tagIds, toAsset: assetId)
                 }
                 
                 await appState.refreshStatistics()
@@ -229,6 +230,7 @@ struct CaptureView: View {
                 capturedImage = nil
                 selectedTags = []
                 selectedType = .general
+                descriptionText = ""
                 
             } catch {
                 print("Error saving photo: \(error)")

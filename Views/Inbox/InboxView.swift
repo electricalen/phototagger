@@ -58,9 +58,6 @@ struct InboxView: View {
                 }
             }
             .navigationTitle("Inbox")
-            .toolbar {
-                toolbarContent
-            }
             .navigationDestination(for: InboxRoute.self) { route in
                 switch route {
                 case .sprint:
@@ -96,9 +93,6 @@ struct InboxView: View {
     private var inboxContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                // Inbox header with count
-                inboxHeader
-
                 InboxSprintCallout(remainingCount: untaggedAssets.count) {
                     navigationPath.append(.sprint)
                 }
@@ -136,45 +130,6 @@ struct InboxView: View {
                 selectionToolbar
             }
         }
-    }
-    
-    // MARK: - Inbox Header
-    
-    private var inboxHeader: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(untaggedAssets.count)")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
-                
-                Text("photos to tag")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            
-            Spacer()
-            
-            // Quick select all untagged
-            if !untaggedAssets.isEmpty && !appState.isInSelectionMode {
-                Button {
-                    appState.enterSelectionMode()
-                    appState.selectAll(untaggedAssets.compactMap { $0.id })
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "checkmark.circle")
-                        Text("Select All")
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.blue.opacity(0.1))
-                    .foregroundStyle(.blue)
-                    .clipShape(Capsule())
-                }
-            }
-        }
-        .padding(.horizontal)
-        .padding(.top, 8)
     }
     
     // MARK: - Tagged Photos Section
@@ -266,25 +221,6 @@ struct InboxView: View {
         }
         .padding()
         .background(.ultraThinMaterial)
-    }
-    
-    // MARK: - Toolbar
-    
-    @ToolbarContentBuilder
-    private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            if appState.isInSelectionMode {
-                Button("Select All") {
-                    appState.selectAll(untaggedAssets.compactMap { $0.id })
-                }
-            } else {
-                Button {
-                    appState.enterSelectionMode()
-                } label: {
-                    Image(systemName: "checkmark.circle")
-                }
-            }
-        }
     }
     
     // MARK: - State Views

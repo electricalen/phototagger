@@ -13,11 +13,12 @@ struct CaptureTagSheet: View {
     @Bindable var appState: AppState
     @Binding var selectedTags: [Tag]
     @Binding var selectedType: AssetType
-    @Binding var saveToPhotos: Bool
+    @Binding var descriptionText: String
     let onSave: () -> Void
     let onCancel: () -> Void
     
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var isDescriptionFocused: Bool
     @State private var searchText = ""
     
     private var filteredTags: [Tag] {
@@ -27,20 +28,25 @@ struct CaptureTagSheet: View {
         return appState.tags.filter { $0.name.localizedStandardContains(searchText) }
     }
     
+    private func toggleTag(_ tag: Tag) {
+        if let index = selectedTags.firstIndex(where: { $0.id == tag.id }) {
+            selectedTags.remove(at: index)
+        } else {
+            selectedTags.append(tag)
+        }
+    }
+    
     var body: some View {
         NavigationStack {
             List {
-                // Selected tags
-                if !selectedTags.isEmpty {
-                    Section("Selected Tags") {
-                        FlowLayout(spacing: 8) {
-                            ForEach(selectedTags) { tag in
-                                TagChip(tag: tag) {
-                                    selectedTags.removeAll { $0.id == tag.id }
-                                }
-                            }
+                // Description
+                Section("Description") {
+                    TextField("Add a description...", text: $descriptionText)
+                        .focused($isDescriptionFocused)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            isDescriptionFocused = false
                         }
-                    }
                 }
                 
                 // Type selection
@@ -54,32 +60,26 @@ struct CaptureTagSheet: View {
                     .pickerStyle(.menu)
                 }
                 
-                // Save option
-                Section {
-                    Toggle("Save to Photos", isOn: $saveToPhotos)
-                } footer: {
-                    Text("If disabled, the photo will only be tracked in Phototagger's database.")
-                }
-                
                 // Pinned tags
                 if !appState.pinnedTags.isEmpty {
                     Section("Favorites") {
                         FlowLayout(spacing: 8) {
-                            ForEach(appState.pinnedTags.filter { tag in
-                                !selectedTags.contains(where: { $0.id == tag.id })
-                            }) { tag in
+                            ForEach(appState.pinnedTags) { tag in
+                                let isSelected = selectedTags.contains(where: { $0.id == tag.id })
                                 Button {
-                                    selectedTags.append(tag)
+                                    toggleTag(tag)
                                 } label: {
                                     HStack(spacing: 4) {
-                                        Image(systemName: "plus")
-                                            .font(.caption2)
+                                        if isSelected {
+                                            Image(systemName: "checkmark")
+                                                .font(.caption2)
+                                        }
                                         Text(tag.name)
                                             .font(.caption)
                                     }
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 6)
-                                    .background(Color(hex: tag.colorHex).opacity(0.2))
+                                    .background(Color(hex: tag.colorHex).opacity(isSelected ? 0.4 : 0.2))
                                     .foregroundStyle(Color(hex: tag.colorHex))
                                     .clipShape(.capsule)
                                 }
@@ -90,11 +90,10 @@ struct CaptureTagSheet: View {
                 
                 // All tags
                 Section("All Tags") {
-                    ForEach(filteredTags.filter { tag in
-                        !selectedTags.contains(where: { $0.id == tag.id })
-                    }) { tag in
+                    ForEach(filteredTags) { tag in
+                        let isSelected = selectedTags.contains(where: { $0.id == tag.id })
                         Button {
-                            selectedTags.append(tag)
+                            toggleTag(tag)
                         } label: {
                             HStack {
                                 Circle()
@@ -106,8 +105,10 @@ struct CaptureTagSheet: View {
                                 
                                 Spacer()
                                 
-                                Image(systemName: "plus.circle")
-                                    .foregroundStyle(.blue)
+                                if isSelected {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(.blue)
+                                }
                             }
                         }
                     }
