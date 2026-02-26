@@ -12,6 +12,7 @@ import SwiftUI
 struct BrowseUnifiedSearchBar: View {
     @Binding var searchText: String
     let onClear: () -> Void
+    var onCommit: (() -> Void)? = nil
     
     var body: some View {
         HStack(spacing: 12) {
@@ -22,6 +23,9 @@ struct BrowseUnifiedSearchBar: View {
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
+                .onSubmit {
+                    onCommit?()
+                }
             
             if !searchText.isEmpty {
                 Button(action: onClear) {
@@ -77,11 +81,10 @@ struct BrowseTagAutocompleteSuggestions: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal)
             .padding(.vertical, 8)
         }
-        .background(Color(.secondarySystemBackground))
         .scrollIndicators(.hidden)
+        .padding(.horizontal)
     }
 }
 
@@ -203,11 +206,10 @@ struct BrowseTagSuggestions: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal)
             .padding(.vertical, 8)
         }
-        .background(Color(.secondarySystemBackground))
         .scrollIndicators(.hidden)
+        .padding(.horizontal)
     }
 }
 
@@ -216,37 +218,60 @@ struct BrowseTagSuggestions: View {
 struct BrowseSelectionToolbar: View {
     let selectedCount: Int
     let onTag: () -> Void
+    var onDelete: (() -> Void)? = nil
     let onCancel: () -> Void
     
     var body: some View {
-        HStack(spacing: 24) {
-            Button(action: onTag) {
-                VStack(spacing: 4) {
-                    Image(systemName: "tag")
-                        .font(.title2)
-                    Text("Tag")
-                        .font(.caption)
+        VStack(spacing: 0) {
+            Divider()
+            
+            HStack(spacing: 0) {
+                // Tag button
+                Button(action: onTag) {
+                    VStack(spacing: 4) {
+                        Image(systemName: "tag")
+                            .font(.title2)
+                        Text("Tag")
+                            .font(.caption)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .disabled(selectedCount == 0)
+                
+                // Delete button
+                if let onDelete {
+                    Button(action: onDelete) {
+                        VStack(spacing: 4) {
+                            Image(systemName: "trash")
+                                .font(.title2)
+                            Text("Delete")
+                                .font(.caption)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .foregroundStyle(.red)
+                    }
+                    .disabled(selectedCount == 0)
+                }
+                
+                // Selected count in center
+                Text("\(selectedCount) selected")
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity)
+                
+                // Cancel button
+                Button(action: onCancel) {
+                    VStack(spacing: 4) {
+                        Image(systemName: "xmark.circle")
+                            .font(.title2)
+                        Text("Cancel")
+                            .font(.caption)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .disabled(selectedCount == 0)
-            
-            Spacer()
-            
-            Text("\(selectedCount) selected")
-                .font(.headline)
-            
-            Spacer()
-            
-            Button(action: onCancel) {
-                VStack(spacing: 4) {
-                    Image(systemName: "xmark.circle")
-                        .font(.title2)
-                    Text("Cancel")
-                        .font(.caption)
-                }
-            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 8)
         }
-        .padding()
         .background(.ultraThinMaterial)
     }
 }
@@ -448,5 +473,219 @@ struct BrowseNoResultsView: View {
             Button("Clear Tags", action: onClearTags)
                 .buttonStyle(.bordered)
         }
+    }
+}
+
+// MARK: - Browse Asset Row
+
+import Photos
+
+struct BrowseAssetRow: View {
+    let asset: IndexedAsset
+    let tags: [Tag]
+    let highlightText: String
+    let photoLibrary: PhotoLibraryService
+    let isSelected: Bool
+    let isSelectionMode: Bool
+    
+    @State private var thumbnail: UIImage?
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            // Selection indicator
+            if isSelectionMode {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isSelected ? .blue : .secondary)
+                    .font(.title3)
+            }
+            
+            // Thumbnail
+            ZStack {
+                if let thumbnail {
+                    Image(uiImage: thumbnail)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                } else {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color(.systemGray5))
+                        .frame(width: 56, height: 56)
+                }
+            }
+            
+            // Description and tags
+            VStack(alignment: .leading, spacing: 4) {
+                // Description with highlighted text
+                if let description = asset.description, !description.isEmpty {
+                    HighlightedText(text: description, highlight: highlightText)
+                        .font(.subheadline)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Text("No description")
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                        .italic()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                
+                // Tags
+                if !tags.isEmpty {
+                    HStack(spacing: 4) {
+                        ForEach(tags.prefix(4)) { tag in
+                            HStack(spacing: 3) {
+                                Circle()
+                                    .fill(Color(hex: tag.colorHex))
+                                    .frame(width: 6, height: 6)
+                                Text(tag.name)
+                                    .font(.caption2)
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color(.systemGray6))
+                            .clipShape(Capsule())
+                        }
+                        
+                        if tags.count > 4 {
+                            Text("+\(tags.count - 4)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        
+                        Spacer()
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(isSelected ? Color.blue.opacity(0.1) : Color.clear)
+        .contentShape(Rectangle())
+        .task {
+            await loadThumbnail()
+        }
+    }
+    
+    private func loadThumbnail() async {
+        guard thumbnail == nil else { return }
+        
+        let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: [asset.localIdentifier], options: nil)
+        guard let phAsset = fetchResult.firstObject else { return }
+        
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .highQualityFormat
+        options.isNetworkAccessAllowed = true
+        options.resizeMode = .fast
+        options.isSynchronous = false
+        
+        let targetSize = CGSize(width: 112, height: 112) // 2x for retina
+        
+        let image = await withCheckedContinuation { (continuation: CheckedContinuation<UIImage?, Never>) in
+            var hasResumed = false
+            PHImageManager.default().requestImage(
+                for: phAsset,
+                targetSize: targetSize,
+                contentMode: .aspectFill,
+                options: options
+            ) { image, info in
+                // Only resume once - requestImage can call completion multiple times
+                guard !hasResumed else { return }
+                
+                // Check if this is the final image (not degraded)
+                let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
+                if !isDegraded || image != nil {
+                    hasResumed = true
+                    continuation.resume(returning: image)
+                }
+            }
+        }
+        
+        if let image {
+            self.thumbnail = image
+        }
+    }
+}
+
+// MARK: - Highlighted Text
+
+struct HighlightedText: View {
+    let text: String
+    let highlight: String
+    
+    var body: some View {
+        if highlight.isEmpty {
+            Text(text)
+        } else {
+            highlightedAttributedString
+        }
+    }
+    
+    private var highlightedAttributedString: Text {
+        let lowercaseText = text.lowercased()
+        let lowercaseHighlight = highlight.lowercased()
+        
+        // Split highlight into words for multi-word highlighting
+        let highlightWords = lowercaseHighlight
+            .components(separatedBy: .whitespaces)
+            .filter { !$0.isEmpty }
+        
+        guard !highlightWords.isEmpty else {
+            return Text(text)
+        }
+        
+        // Find all ranges to highlight
+        var ranges: [Range<String.Index>] = []
+        for word in highlightWords {
+            var searchStart = lowercaseText.startIndex
+            while let range = lowercaseText.range(of: word, range: searchStart..<lowercaseText.endIndex) {
+                // Convert to original text indices
+                let originalStart = text.index(text.startIndex, offsetBy: lowercaseText.distance(from: lowercaseText.startIndex, to: range.lowerBound))
+                let originalEnd = text.index(text.startIndex, offsetBy: lowercaseText.distance(from: lowercaseText.startIndex, to: range.upperBound))
+                ranges.append(originalStart..<originalEnd)
+                searchStart = range.upperBound
+            }
+        }
+        
+        // Sort ranges by start position
+        ranges.sort { $0.lowerBound < $1.lowerBound }
+        
+        // Merge overlapping ranges
+        var mergedRanges: [Range<String.Index>] = []
+        for range in ranges {
+            if let last = mergedRanges.last, last.upperBound >= range.lowerBound {
+                // Merge with previous range
+                let newEnd = max(last.upperBound, range.upperBound)
+                mergedRanges[mergedRanges.count - 1] = last.lowerBound..<newEnd
+            } else {
+                mergedRanges.append(range)
+            }
+        }
+        
+        // Build attributed text
+        var result = Text("")
+        var currentIndex = text.startIndex
+        
+        for range in mergedRanges {
+            // Add text before highlight
+            if currentIndex < range.lowerBound {
+                result = result + Text(text[currentIndex..<range.lowerBound])
+            }
+            
+            // Add highlighted text
+            result = result + Text(text[range])
+                .fontWeight(.semibold)
+                .foregroundColor(.blue)
+            
+            currentIndex = range.upperBound
+        }
+        
+        // Add remaining text
+        if currentIndex < text.endIndex {
+            result = result + Text(text[currentIndex..<text.endIndex])
+        }
+        
+        return result
     }
 }

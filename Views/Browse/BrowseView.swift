@@ -16,17 +16,15 @@ struct BrowseView: View {
     
     @State private var searchText = ""
     @State private var assets: [IndexedAsset] = []
-    @State private var taggedAssetIds: Set<Int64> = []
+    @State private var assetTagsMap: [Int64: [Tag]] = [:]
     @State private var selectedAsset: IndexedAsset?
     @State private var showingTagSheet = false
     @State private var showingAllTags = false
     @State private var matchingTags: [Tag] = []
     @State private var searchTask: Task<Void, Never>?
-    @State private var hasSearched = false
-    
-    private let columns = [
-        GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 2)
-    ]
+    @State private var isSearching = false  // True while user is actively typing
+    @State private var searchCommitted = false  // True after user commits search (e.g., presses return or stops typing)
+    @State private var showingDeleteConfirmation = false
     
     var body: some View {
         NavigationStack {
@@ -38,17 +36,25 @@ struct BrowseView: View {
                         searchText = ""
                         assets = []
                         matchingTags = []
-                        hasSearched = false
+                        isSearching = false
+                        searchCommitted = false
+                    },
+                    onCommit: {
+                        // User pressed return - commit the search
+                        searchCommitted = true
+                        isSearching = false
                     }
                 )
                 .onChange(of: searchText) { _, newValue in
+                    isSearching = true
+                    searchCommitted = false
                     performInstantSearch(query: newValue)
                 }
                 
-                // Tag suggestions when typing #tags
-                if !matchingTags.isEmpty {
+                // Tag suggestions when typing # or matching tags
+                if shouldShowTagSuggestions {
                     BrowseTagAutocompleteSuggestions(
-                        tags: matchingTags,
+                        tags: tagsToSuggest,
                         onTagSelected: { tag in
                             insertTagIntoSearch(tag)
                         }
@@ -57,7 +63,7 @@ struct BrowseView: View {
                 
                 // Results
                 ZStack {
-                    if !hasSearched && searchText.isEmpty {
+                    if searchText.isEmpty {
                         BrowseUnifiedPromptView(
                             taggedAssets: appState.statistics.taggedAssets,
                             tagCount: appState.tags.count,
@@ -66,14 +72,29 @@ struct BrowseView: View {
                                 searchText = "#\(tag.name) "
                             }
                         )
-                    } else if hasSearched && assets.isEmpty {
+                    } else if isSearching && !searchCommitted && !assets.isEmpty {
+                        // Show live results while typing
+                        liveResultsList
+                    } else if searchCommitted && assets.isEmpty {
                         BrowseNoResultsView {
                             searchText = ""
                             assets = []
-                            hasSearched = false
+                            isSearching = false
+                            searchCommitted = false
+                        }
+                    } else if searchCommitted {
+                        // Show full results after search is committed
+                        resultsRows
+                    } else if assets.isEmpty && !searchText.isEmpty {
+                        // Still searching but no results yet
+                        ContentUnavailableView {
+                            Label("No Matches", systemImage: "magnifyingglass")
+                        } description: {
+                            Text("Keep typing or try different search terms")
                         }
                     } else {
-                        resultsGrid
+                        // Default: show live results as rows
+                        liveResultsList
                     }
                 }
                 .frame(maxHeight: .infinity)
@@ -104,15 +125,87 @@ struct BrowseView: View {
                         }
                 }
             }
+            .alert("Delete Photos", isPresented: $showingDeleteConfirmation) {
+                Button("Cancel", role: .cancel) { }
+                Button("Delete", role: .destructive) {
+                    deleteSelectedPhotos()
+                }
+            } message: {
+                Text("Are you sure you want to delete \(appState.selectedAssetIds.count) photo\(appState.selectedAssetIds.count == 1 ? "" : "s")? This will move them to Recently Deleted in Photos.")
+            }
             .task {
                 await appState.refreshTags()
             }
         }
     }
     
-    // MARK: - Results Grid
+    // MARK: - Computed Properties
     
-    private var resultsGrid: some View {
+    /// Determine if we should show tag suggestions
+    private var shouldShowTagSuggestions: Bool {
+        // Show when typing just "#" or when there are matching tags
+        let trimmed = searchText.trimmingCharacters(in: .whitespaces)
+        if trimmed == "#" {
+            return true
+        }
+        return !matchingTags.isEmpty
+    }
+    
+    /// Tags to suggest - pinned/top when just "#", matching tags otherwise
+    private var tagsToSuggest: [Tag] {
+        let trimmed = searchText.trimmingCharacters(in: .whitespaces)
+        if trimmed == "#" {
+            // Show pinned tags first, then top tags
+            let pinned = appState.pinnedTags
+            let top = appState.topTags.filter { tag in
+                !pinned.contains { $0.id == tag.id }
+            }
+            return Array((pinned + top).prefix(10))
+        }
+        return matchingTags
+    }
+    
+    /// Get the search term to highlight in results
+    private var highlightTerm: String {
+        let parsed = appState.database.parseSearchQuery(searchText)
+        return parsed.descriptionTerms
+    }
+    
+    // MARK: - Live Results List (while typing)
+    
+    private var liveResultsList: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(assets.prefix(20)) { asset in
+                    BrowseAssetRow(
+                        asset: asset,
+                        tags: assetTagsMap[asset.id ?? 0] ?? [],
+                        highlightText: highlightTerm,
+                        photoLibrary: appState.photoLibrary,
+                        isSelected: appState.selectedAssetIds.contains(asset.id ?? 0),
+                        isSelectionMode: appState.isInSelectionMode
+                    )
+                    .onTapGesture {
+                        handleTap(on: asset)
+                    }
+                    
+                    Divider()
+                        .padding(.leading, 76)
+                }
+                
+                if assets.count > 20 {
+                    Text("Press return to see all \(assets.count) results")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding()
+                }
+            }
+        }
+    }
+    
+    // MARK: - Results Rows (after search committed)
+    
+    private var resultsRows: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 // Results count and parsed query info
@@ -150,28 +243,19 @@ struct BrowseView: View {
                     }
                     
                     Spacer()
-                    
-                    if !appState.isInSelectionMode {
-                        Button {
-                            appState.enterSelectionMode()
-                        } label: {
-                            Image(systemName: "checkmark.circle")
-                                .foregroundStyle(.blue)
-                        }
-                    }
                 }
                 .padding(.horizontal)
                 .padding(.top, 8)
                 
-                LazyVGrid(columns: columns, spacing: 2) {
+                LazyVStack(spacing: 0) {
                     ForEach(assets) { asset in
-                        PhotoGridItem(
+                        BrowseAssetRow(
                             asset: asset,
-                            isSelected: appState.selectedAssetIds.contains(asset.id ?? 0),
-                            isSelectionMode: appState.isInSelectionMode,
+                            tags: assetTagsMap[asset.id ?? 0] ?? [],
+                            highlightText: highlightTerm,
                             photoLibrary: appState.photoLibrary,
-                            isTagged: taggedAssetIds.contains(asset.id ?? -1),
-                            deEmphasizeTagged: false
+                            isSelected: appState.selectedAssetIds.contains(asset.id ?? 0),
+                            isSelectionMode: appState.isInSelectionMode
                         )
                         .onTapGesture {
                             handleTap(on: asset)
@@ -179,6 +263,9 @@ struct BrowseView: View {
                         .onLongPressGesture {
                             handleLongPress(on: asset)
                         }
+                        
+                        Divider()
+                            .padding(.leading, 76)
                     }
                 }
             }
@@ -189,6 +276,9 @@ struct BrowseView: View {
                 BrowseSelectionToolbar(
                     selectedCount: appState.selectedAssetIds.count,
                     onTag: { showingTagSheet = true },
+                    onDelete: {
+                        showingDeleteConfirmation = true
+                    },
                     onCancel: { appState.exitSelectionMode() }
                 )
             }
@@ -203,7 +293,7 @@ struct BrowseView: View {
             Button {
                 showingAllTags = true
             } label: {
-                Label("All Tags", systemImage: "tag")
+                Text("Edit Tags")
             }
         }
         
@@ -211,6 +301,10 @@ struct BrowseView: View {
             if appState.isInSelectionMode {
                 Button("Select All") {
                     appState.selectAll(assets.compactMap { $0.id })
+                }
+            } else if searchCommitted && !assets.isEmpty {
+                Button("Select") {
+                    appState.enterSelectionMode()
                 }
             }
         }
@@ -242,10 +336,20 @@ struct BrowseView: View {
         searchTask?.cancel()
         
         let trimmed = query.trimmingCharacters(in: .whitespaces)
+        
+        // Handle empty search
         guard !trimmed.isEmpty else {
             assets = []
             matchingTags = []
-            hasSearched = false
+            assetTagsMap = [:]
+            isSearching = false
+            return
+        }
+        
+        // Handle just "#" - show tag suggestions but no asset search
+        if trimmed == "#" {
+            assets = []
+            matchingTags = []
             return
         }
         
@@ -262,16 +366,15 @@ struct BrowseView: View {
                 
                 assets = result.assets
                 matchingTags = result.matchingTags
-                hasSearched = true
                 
-                // Get tagged status for display
-                let assetIds = assets.compactMap { $0.id }
-                if !assetIds.isEmpty {
-                    let counts = try appState.database.fetchTagCounts(for: assetIds)
-                    taggedAssetIds = Set(counts.filter { $0.value > 0 }.keys)
-                } else {
-                    taggedAssetIds = []
+                // Fetch tags for each asset to display in rows
+                var tagsMap: [Int64: [Tag]] = [:]
+                for asset in assets.prefix(50) {  // Limit tag fetching for performance
+                    guard let assetId = asset.id else { continue }
+                    let assetTags = try appState.database.fetchTags(for: assetId)
+                    tagsMap[assetId] = assetTags
                 }
+                assetTagsMap = tagsMap
             } catch {
                 print("Error in instant search: \(error)")
             }
@@ -295,6 +398,42 @@ struct BrowseView: View {
         
         searchText = newSearchText
         matchingTags = []
+    }
+    
+    /// Delete selected photos
+    private func deleteSelectedPhotos() {
+        let selectedIds = appState.selectedAssetIds
+        let selectedAssets = assets.filter { asset in
+            guard let id = asset.id else { return false }
+            return selectedIds.contains(id)
+        }
+        
+        // Fetch PHAssets for selected items
+        let localIdentifiers = selectedAssets.map { $0.localIdentifier }
+        let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: localIdentifiers, options: nil)
+        
+        var phAssets: [PHAsset] = []
+        fetchResult.enumerateObjects { asset, _, _ in
+            phAssets.append(asset)
+        }
+        
+        // Request deletion
+        PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest.deleteAssets(phAssets as NSFastEnumeration)
+        } completionHandler: { success, error in
+            Task { @MainActor in
+                if success {
+                    // Remove deleted assets from the local list
+                    assets.removeAll { asset in
+                        guard let id = asset.id else { return false }
+                        return selectedIds.contains(id)
+                    }
+                    appState.exitSelectionMode()
+                } else if let error {
+                    print("Error deleting photos: \(error)")
+                }
+            }
+        }
     }
 }
 
