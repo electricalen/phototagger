@@ -163,20 +163,30 @@ final class IndexingService {
             }
             
             // Check if the photo was modified after it was indexed
-            if let phModDate = phAsset.modificationDate,
-               let indexedModDate = indexedAsset.modificationDate,
-               phModDate > indexedModDate {
+            // Also check if favorite status changed
+            let favoriteChanged = indexedAsset.isFavorite != phAsset.isFavorite
+            let wasModified = if let phModDate = phAsset.modificationDate,
+                                 let indexedModDate = indexedAsset.modificationDate {
+                phModDate > indexedModDate
+            } else {
+                false
+            }
+            
+            if wasModified || favoriteChanged {
                 // Update the indexed asset with current metadata
                 indexedAsset.modificationDate = phAsset.modificationDate
                 indexedAsset.pixelWidth = phAsset.pixelWidth
                 indexedAsset.pixelHeight = phAsset.pixelHeight
                 indexedAsset.duration = phAsset.duration
                 indexedAsset.mediaSubtypes = Int(phAsset.mediaSubtypes.rawValue)
+                indexedAsset.isFavorite = phAsset.isFavorite
                 
-                // Clear hashes since the image content may have changed
-                indexedAsset.perceptualHash = nil
-                indexedAsset.featurePrintData = nil
-                indexedAsset.pHashDCT = nil
+                // Clear hashes only if content was modified (not just favorite status)
+                if wasModified {
+                    indexedAsset.perceptualHash = nil
+                    indexedAsset.featurePrintData = nil
+                    indexedAsset.pHashDCT = nil
+                }
                 
                 try database.saveAsset(&indexedAsset)
                 updatedCount += 1

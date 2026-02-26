@@ -240,6 +240,7 @@ final class PhotoLibraryService: NSObject, Sendable {
             pixelHeight: phAsset.pixelHeight,
             duration: phAsset.duration,
             assetType: assetType,
+            isFavorite: phAsset.isFavorite,
             indexedAt: Date()
         )
     }

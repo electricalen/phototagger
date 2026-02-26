@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		875B6D872F508B0000E8425B /* SkippedAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D862F508AFF00E8425B /* SkippedAsset.swift */; };
+		875B6D892F508DB000E8425B /* LibraryStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D882F508DB000E8425B /* LibraryStatistics.swift */; };
 		878AD7122F438990007B1C90 /* AssetType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8C2F4382B100FB78D7 /* AssetType.swift */; };
 		878AD7132F438990007B1C90 /* Tag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8D2F4382B100FB78D7 /* Tag.swift */; };
 		878AD7142F438990007B1C90 /* IndexedAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */; };
@@ -63,6 +64,7 @@
 
 /* Begin PBXFileReference section */
 		875B6D862F508AFF00E8425B /* SkippedAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkippedAsset.swift; sourceTree = "<group>"; };
+		875B6D882F508DB000E8425B /* LibraryStatistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStatistics.swift; sourceTree = "<group>"; };
 		878AD7272F438F75007B1C90 /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
 		878AD7292F438FA5007B1C90 /* BrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowseView.swift; sourceTree = "<group>"; };
 		878AD72D2F4393E3007B1C90 /* InboxSprintModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxSprintModel.swift; sourceTree = "<group>"; };
@@ -168,6 +170,7 @@
 				8794CB912F4382B300FB78D7 /* SavedSearch.swift */,
 				878AD7312F439758007B1C90 /* TagUsageRecord.swift */,
 				875B6D862F508AFF00E8425B /* SkippedAsset.swift */,
+				875B6D882F508DB000E8425B /* LibraryStatistics.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -414,6 +417,7 @@
 				878AD7212F438990007B1C90 /* OnboardingView.swift in Sources */,
 				878AD7222F438990007B1C90 /* PhotoGridItem.swift in Sources */,
 				878AD7302F43940C007B1C90 /* InboxSprintView.swift in Sources */,
+				875B6D892F508DB000E8425B /* LibraryStatistics.swift in Sources */,
 				878AD7232F438990007B1C90 /* QuickTagSheet.swift in Sources */,
 				878AD7592F44D5A9007B1C90 /* AboutView.swift in Sources */,
 				878AD7502F44CE50007B1C90 /* ColorExtension.swift in Sources */,

@@ -203,6 +203,13 @@ final class AppDatabase: Sendable {
                 """)
         }
 
+        // v8: Add isFavorite column for tracking favorites
+        migrator.registerMigration("v8") { db in
+            try db.alter(table: "indexed_assets") { t in
+                t.add(column: "isFavorite", .boolean).notNull().defaults(to: false)
+            }
+        }
+
         return migrator
     }
 }
@@ -1042,9 +1049,10 @@ extension AppDatabase {
 
 extension AppDatabase {
     
-    /// Returns counts for various statistics
-    func fetchStatistics() throws -> (totalAssets: Int, taggedAssets: Int, untaggedAssets: Int, totalTags: Int) {
+    /// Returns comprehensive library statistics
+    func fetchStatistics() throws -> LibraryStatistics {
         try dbWriter.read { db in
+            // Basic counts
             let totalAssets = try IndexedAsset.fetchCount(db)
             let taggedAssets = try Int.fetchOne(db, sql: """
                 SELECT COUNT(DISTINCT assetId) FROM asset_tags
@@ -1052,7 +1060,61 @@ extension AppDatabase {
             let untaggedAssets = totalAssets - taggedAssets
             let totalTags = try Tag.fetchCount(db)
             
-            return (totalAssets, taggedAssets, untaggedAssets, totalTags)
+            // Media type breakdown
+            // Screenshots: using assetType column (consistent with ScreenshotsView)
+            let screenshotCount = try Int.fetchOne(db, sql: """
+                SELECT COUNT(*) FROM indexed_assets WHERE assetType = 'screenshot'
+                """) ?? 0
+            
+            // Photos: mediaType == 1 AND NOT screenshot
+            let photoCount = try Int.fetchOne(db, sql: """
+                SELECT COUNT(*) FROM indexed_assets 
+                WHERE mediaType = 1 AND assetType != 'screenshot'
+                """) ?? 0
+            
+            // Videos: mediaType == 2
+            let videoCount = try Int.fetchOne(db, sql: """
+                SELECT COUNT(*) FROM indexed_assets WHERE mediaType = 2
+                """) ?? 0
+            
+            // Live Photos: mediaSubtypes contains Live Photo flag (bit 3 = 8)
+            let livePhotoCount = try Int.fetchOne(db, sql: """
+                SELECT COUNT(*) FROM indexed_assets WHERE (mediaSubtypes & 8) != 0
+                """) ?? 0
+            
+            // Favorites
+            let favoritedCount = try Int.fetchOne(db, sql: """
+                SELECT COUNT(*) FROM indexed_assets WHERE isFavorite = 1
+                """) ?? 0
+            
+            // Storage usage
+            let photoStorageBytes = try Int64.fetchOne(db, sql: """
+                SELECT COALESCE(SUM(fileSize), 0) FROM indexed_assets WHERE mediaType = 1
+                """) ?? 0
+            
+            let videoStorageBytes = try Int64.fetchOne(db, sql: """
+                SELECT COALESCE(SUM(fileSize), 0) FROM indexed_assets WHERE mediaType = 2
+                """) ?? 0
+            
+            // Descriptions
+            let withDescriptionCount = try Int.fetchOne(db, sql: """
+                SELECT COUNT(*) FROM indexed_assets WHERE description IS NOT NULL AND description != ''
+                """) ?? 0
+            
+            return LibraryStatistics(
+                totalAssets: totalAssets,
+                taggedAssets: taggedAssets,
+                untaggedAssets: untaggedAssets,
+                totalTags: totalTags,
+                photoCount: photoCount,
+                videoCount: videoCount,
+                screenshotCount: screenshotCount,
+                livePhotoCount: livePhotoCount,
+                favoritedCount: favoritedCount,
+                photoStorageBytes: photoStorageBytes,
+                videoStorageBytes: videoStorageBytes,
+                withDescriptionCount: withDescriptionCount
+            )
         }
     }
     

@@ -29,6 +29,8 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
     var pHashDCT: String?
     /// User-provided description for this photo
     var description: String?
+    /// Whether this asset is marked as a favorite in Photos
+    var isFavorite: Bool
     var indexedAt: Date
     var needsReindex: Bool
     
@@ -48,6 +50,7 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
         featurePrintData: Data? = nil,
         pHashDCT: String? = nil,
         description: String? = nil,
+        isFavorite: Bool = false,
         indexedAt: Date = Date(),
         needsReindex: Bool = false
     ) {
@@ -66,6 +69,7 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
         self.featurePrintData = featurePrintData
         self.pHashDCT = pHashDCT
         self.description = description
+        self.isFavorite = isFavorite
         self.indexedAt = indexedAt
         self.needsReindex = needsReindex
     }
@@ -107,6 +111,7 @@ extension IndexedAsset: FetchableRecord, PersistableRecord {
         static let featurePrintData = Column(CodingKeys.featurePrintData)
         static let pHashDCT = Column(CodingKeys.pHashDCT)
         static let description = Column(CodingKeys.description)
+        static let isFavorite = Column(CodingKeys.isFavorite)
         static let indexedAt = Column(CodingKeys.indexedAt)
         static let needsReindex = Column(CodingKeys.needsReindex)
     }

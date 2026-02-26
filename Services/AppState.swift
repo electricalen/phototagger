@@ -132,7 +132,7 @@ final class AppState {
     var pinnedTags: [Tag] = []
     var recentTags: [Tag] = []
     private var tagUsageById: [Int64: TagUsage] = [:]
-    var statistics: (totalAssets: Int, taggedAssets: Int, untaggedAssets: Int, totalTags: Int) = (0, 0, 0, 0)
+    var statistics: LibraryStatistics = .empty
     
     // MARK: - Selection State
     
