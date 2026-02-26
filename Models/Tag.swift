@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import GRDB
+@preconcurrency import GRDB
 
 /// A user-defined tag that can be applied to photos
 struct Tag: Codable, Identifiable, Hashable, Sendable {

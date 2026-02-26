@@ -11,6 +11,7 @@ import SwiftUI
 struct PhototaggerApp: App {
     @State private var appState: AppState?
     @State private var initializationError: Error?
+    @State private var isInitializing = false
     
     var body: some Scene {
         WindowGroup {
@@ -22,6 +23,11 @@ struct PhototaggerApp: App {
                 } else {
                     ProgressView("Loading...")
                         .task {
+                            guard appState == nil,
+                                  initializationError == nil,
+                                  !isInitializing else { return }
+                            isInitializing = true
+                            defer { isInitializing = false }
                             do {
                                 appState = try AppState()
                             } catch {

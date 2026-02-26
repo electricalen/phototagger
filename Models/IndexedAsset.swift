@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import GRDB
+@preconcurrency import GRDB
 
 /// Represents a photo asset indexed in our local database
 /// Maps to PHAsset.localIdentifier for PhotoKit integration

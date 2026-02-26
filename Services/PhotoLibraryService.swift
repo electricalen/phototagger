@@ -13,6 +13,9 @@ import UIKit
 /// Service for interacting with the system Photos library via PhotoKit
 @MainActor
 final class PhotoLibraryService: NSObject, Sendable {
+    enum PhotoLibraryError: Error {
+        case encodingFailed
+    }
     
     /// The current authorization status
     private(set) var authorizationStatus: PHAuthorizationStatus = .notDetermined
@@ -41,9 +44,7 @@ final class PhotoLibraryService: NSObject, Sendable {
     }
     
     deinit {
-        Task { @MainActor in
-            stopObservingLibraryChanges()
-        }
+        PHPhotoLibrary.shared().unregisterChangeObserver(self)
     }
     
     private func updateAuthorizationStatus() {
@@ -212,15 +213,33 @@ final class PhotoLibraryService: NSObject, Sendable {
     
     /// Save an image to the photo library
     func saveImage(_ image: UIImage) async throws -> String? {
-        var localIdentifier: String?
-        
-        try await PHPhotoLibrary.shared().performChanges {
-            let request = PHAssetCreationRequest.forAsset()
-            request.addResource(with: .photo, data: image.jpegData(compressionQuality: 0.9)!, options: nil)
-            localIdentifier = request.placeholderForCreatedAsset?.localIdentifier
+        guard let imageData = image.jpegData(compressionQuality: 0.9) ?? image.pngData() else {
+            throw PhotoLibraryError.encodingFailed
         }
-        
-        return localIdentifier
+
+        return try await Self.saveImageDataToPhotoLibrary(imageData)
+    }
+
+    private nonisolated static func saveImageDataToPhotoLibrary(_ imageData: Data) async throws -> String? {
+        try await withCheckedThrowingContinuation { continuation in
+            var localIdentifier: String?
+
+            PHPhotoLibrary.shared().performChanges({
+                let request = PHAssetCreationRequest.forAsset()
+                request.addResource(with: .photo, data: imageData, options: nil)
+                localIdentifier = request.placeholderForCreatedAsset?.localIdentifier
+            }) { success, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                    return
+                }
+                if success {
+                    continuation.resume(returning: localIdentifier)
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
     }
     
     // MARK: - Indexing Helpers

@@ -14,7 +14,7 @@ private struct DuplicateFullScreenSelection: Identifiable {
     let asset: IndexedAsset
     let group: [IndexedAsset]
     
-    var id: Int64 { asset.id ?? 0 }
+    var id: String { asset.localIdentifier }
 }
 
 // MARK: - Duplicates View
@@ -207,7 +207,12 @@ struct DuplicatesView: View {
         }
         
         Task {
-            try? await appState.photoLibrary.deleteAssets(assets)
+            do {
+                try await appState.photoLibrary.deleteAssets(assets)
+            } catch {
+                print("Error deleting duplicate photos: \(error)")
+                return
+            }
             await appState.syncDeletions()
             appState.invalidateDuplicateCache()
             checkedAssetIds.removeAll()
@@ -263,6 +268,11 @@ struct DuplicatesView: View {
                 return
             } catch {
                 print("[DuplicatesView] Hash generation error: \(error)")
+                if await appState.recoverDatabaseIfNeeded(for: error, context: "duplicatesHashGeneration") {
+                    isGeneratingHashes = false
+                    isLoading = false
+                    return
+                }
             }
             isGeneratingHashes = false
         }
@@ -296,6 +306,10 @@ struct DuplicatesView: View {
             print("[DuplicatesView] Comparison cancelled")
         } catch {
             print("[DuplicatesView] Comparison error: \(error)")
+            if await appState.recoverDatabaseIfNeeded(for: error, context: "duplicatesComparison") {
+                isLoading = false
+                return
+            }
         }
         
         let elapsed = ContinuousClock.now - startTime

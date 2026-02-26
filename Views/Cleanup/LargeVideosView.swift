@@ -127,7 +127,12 @@ struct LargeVideosView: View {
         }
         
         Task {
-            try? await appState.photoLibrary.deleteAssets(assets)
+            do {
+                try await appState.photoLibrary.deleteAssets(assets)
+            } catch {
+                print("Error deleting selected videos: \(error)")
+                return
+            }
             await appState.syncDeletions()
             selectedForDeletion.removeAll()
             await loadVideos()
@@ -145,7 +150,7 @@ struct LargeVideosView: View {
         options.deliveryMode = .highQualityFormat
         
         PHImageManager.default().requestPlayerItem(forVideo: video, options: options) { playerItem, _ in
-            DispatchQueue.main.async {
+            Task { @MainActor in
                 guard let playerItem else { return }
                 
                 let player = AVPlayer(playerItem: playerItem)

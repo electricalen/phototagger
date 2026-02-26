@@ -37,7 +37,7 @@ struct ScreenshotsView: View {
                         ForEach(screenshots) { asset in
                             ScreenshotGridItem(
                                 asset: asset,
-                                isSelected: selectedForDeletion.contains(asset.id ?? 0),
+                                isSelected: asset.id.map { selectedForDeletion.contains($0) } ?? false,
                                 photoLibrary: appState.photoLibrary
                             ) {
                                 toggleSelection(asset)
@@ -123,7 +123,10 @@ struct ScreenshotsView: View {
     
     private func deleteSelected() {
         let identifiers = screenshots
-            .filter { selectedForDeletion.contains($0.id ?? 0) }
+            .filter { asset in
+                guard let assetId = asset.id else { return false }
+                return selectedForDeletion.contains(assetId)
+            }
             .map { $0.localIdentifier }
         
         let fetchResult = appState.photoLibrary.fetchAssets(identifiers: identifiers)
@@ -133,7 +136,12 @@ struct ScreenshotsView: View {
         }
         
         Task {
-            try? await appState.photoLibrary.deleteAssets(assets)
+            do {
+                try await appState.photoLibrary.deleteAssets(assets)
+            } catch {
+                print("Error deleting screenshots: \(error)")
+                return
+            }
             await appState.syncDeletions()
             await loadScreenshots()
             selectedForDeletion.removeAll()
@@ -152,28 +160,30 @@ private struct ScreenshotGridItem: View {
     @State private var thumbnail: UIImage?
     
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Group {
-                if let thumbnail {
-                    Image(uiImage: thumbnail)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                } else {
-                    Rectangle()
-                        .fill(Color(.systemGray5))
+        Button(action: onTap) {
+            ZStack(alignment: .topTrailing) {
+                Group {
+                    if let thumbnail {
+                        Image(uiImage: thumbnail)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    } else {
+                        Rectangle()
+                            .fill(Color(.systemGray5))
+                    }
                 }
+                .frame(minWidth: 100, minHeight: 100)
+                .clipped()
+                
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(isSelected ? .blue : .white.opacity(0.8))
+                    .shadow(radius: 2)
+                    .padding(8)
             }
-            .frame(minWidth: 100, minHeight: 100)
-            .clipped()
-            
-            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                .font(.title2)
-                .foregroundStyle(isSelected ? .blue : .white.opacity(0.8))
-                .shadow(radius: 2)
-                .padding(8)
+            .aspectRatio(1, contentMode: .fill)
         }
-        .aspectRatio(1, contentMode: .fill)
-        .onTapGesture(perform: onTap)
+        .buttonStyle(.plain)
         .task {
             await loadThumbnail()
         }

@@ -49,8 +49,9 @@ final class IndexingService {
         
         // Process in batches
         var batch: [IndexedAsset] = []
+        var insertionError: Error?
         
-        fetchResult.enumerateObjects { [weak self] asset, index, _ in
+        fetchResult.enumerateObjects { [weak self] asset, _, _ in
             guard let self = self else { return }
             
             // Skip already indexed assets
@@ -66,23 +67,26 @@ final class IndexingService {
             if batch.count >= self.batchSize {
                 let batchToInsert = batch
                 batch = []
-                
-                Task { @MainActor [weak self] in
-                    try? self?.database.insertAssets(batchToInsert)
+                do {
+                    try self.database.insertAssets(batchToInsert)
+                } catch {
+                    insertionError = error
                 }
             }
             
             processed += 1
             if processed % 100 == 0 {
-                Task { @MainActor [weak self] in
-                    self?.onProgress?(processed, total)
-                }
+                self.onProgress?(processed, total)
             }
         }
         
         // Insert remaining batch
         if !batch.isEmpty {
             try database.insertAssets(batch)
+        }
+        
+        if let insertionError {
+            throw insertionError
         }
         
         onProgress?(total, total)
@@ -106,6 +110,7 @@ final class IndexingService {
         let existingIdentifiers = Set(existingAssets.map { $0.localIdentifier })
         
         var batch: [IndexedAsset] = []
+        var insertionError: Error?
         
         fetchResult.enumerateObjects { [weak self] asset, _, _ in
             guard let self = self else { return }
@@ -123,9 +128,10 @@ final class IndexingService {
             if batch.count >= self.batchSize {
                 let batchToInsert = batch
                 batch = []
-                
-                Task { @MainActor [weak self] in
-                    try? self?.database.insertAssets(batchToInsert)
+                do {
+                    try self.database.insertAssets(batchToInsert)
+                } catch {
+                    insertionError = error
                 }
             }
             
@@ -134,6 +140,10 @@ final class IndexingService {
         
         if !batch.isEmpty {
             try database.insertAssets(batch)
+        }
+        
+        if let insertionError {
+            throw insertionError
         }
         
         onProgress?(total, total)
@@ -453,19 +463,35 @@ final class IndexingService {
                 contentMode: .aspectFit,
                 options: options
             ) { image, info in
-                // Ensure we only resume once
-                guard !hasResumed else { return }
-                hasResumed = true
-                
                 let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
                 let error = info?[PHImageErrorKey] as? Error
+                let cancelled = (info?[PHImageCancelledKey] as? Bool) ?? false
+                
+                guard !hasResumed else { return }
                 
                 if let error = error {
                     print("  Image request error: \(error)")
+                    hasResumed = true
+                    continuation.resume(returning: nil)
+                    return
                 }
                 
-                // Accept the image even if degraded, as long as we have something
-                continuation.resume(returning: image)
+                if cancelled {
+                    hasResumed = true
+                    continuation.resume(returning: nil)
+                    return
+                }
+                
+                if !isDegraded {
+                    hasResumed = true
+                    continuation.resume(returning: image)
+                    return
+                }
+                
+                if image == nil {
+                    hasResumed = true
+                    continuation.resume(returning: nil)
+                }
             }
         }
     }

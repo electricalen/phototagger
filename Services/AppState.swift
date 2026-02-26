@@ -8,7 +8,7 @@
 import Foundation
 import SwiftUI
 import Photos
-import GRDB
+@preconcurrency import GRDB
 
 /// The main application state using @Observable for modern SwiftUI integration
 @MainActor
@@ -17,9 +17,9 @@ final class AppState {
     
     // MARK: - Services
     
-    let database: AppDatabase
+    private(set) var database: AppDatabase
     let photoLibrary: PhotoLibraryService
-    let indexingService: IndexingService
+    private(set) var indexingService: IndexingService
     
     // MARK: - App State
     
@@ -217,6 +217,7 @@ final class AppState {
     var recentTags: [Tag] = []
     private var tagUsageById: [Int64: TagUsage] = [:]
     var statistics: LibraryStatistics = .empty
+    private var isRecoveringCorruptedDatabase = false
     
     // MARK: - Selection State
     
@@ -251,16 +252,25 @@ final class AppState {
         // Default threshold: 3 = "Normal" for Vision-based detection
         
         // Initialize database
-        let databaseURL = try FileManager.default
-            .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("phototagger.sqlite")
+        let appSupportDirectory = URL.applicationSupportDirectory
+        try FileManager.default.createDirectory(
+            at: appSupportDirectory,
+            withIntermediateDirectories: true
+        )
+        let databaseURL = appSupportDirectory.appending(path: "phototagger.sqlite")
         
-        let dbQueue = try DatabaseQueue(path: databaseURL.path)
-        self.database = try AppDatabase(dbQueue)
+        let databasePath = databaseURL.path(percentEncoded: false)
+        let dbQueue = try DatabaseQueue(path: databasePath)
+        let appDatabase = try AppDatabase(dbQueue)
+        self.database = appDatabase
+        try? FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: databasePath
+        )
         
         // Initialize services
         self.photoLibrary = PhotoLibraryService()
-        self.indexingService = IndexingService(database: database, photoLibrary: photoLibrary)
+        self.indexingService = IndexingService(database: appDatabase, photoLibrary: photoLibrary)
         
         // Set up callbacks
         setupCallbacks()
@@ -278,8 +288,10 @@ final class AppState {
                 await self?.handleLibraryChange()
             }
         }
-        
-        // Indexing progress
+        setupIndexingProgressCallback()
+    }
+    
+    private func setupIndexingProgressCallback() {
         indexingService.onProgress = { [weak self] processed, total in
             self?.indexingProgress = (processed, total)
         }
@@ -348,6 +360,10 @@ final class AppState {
             lastIndexDate = Date()
             await refreshStatistics()
         } catch {
+            if await recoverFromDatabaseCorruptionIfNeeded(error, context: "startIndexing") {
+                isIndexing = false
+                return
+            }
             print("Indexing error: \(error)")
         }
         
@@ -361,6 +377,9 @@ final class AppState {
                 await refreshStatistics()
             }
         } catch {
+            if await recoverFromDatabaseCorruptionIfNeeded(error, context: "syncDeletions") {
+                return
+            }
             print("Sync deletions error: \(error)")
         }
     }
@@ -399,6 +418,9 @@ final class AppState {
             lastIndexDate = Date()
             await refreshStatistics()
         } catch {
+            if await recoverFromDatabaseCorruptionIfNeeded(error, context: "syncWithPhotoLibrary") {
+                return
+            }
             print("Error syncing with photo library: \(error)")
         }
     }
@@ -437,6 +459,9 @@ final class AppState {
             
             await refreshStatistics()
         } catch {
+            if await recoverFromDatabaseCorruptionIfNeeded(error, context: "handleLibraryChange") {
+                return
+            }
             print("Error handling library change: \(error)")
         }
     }
@@ -471,7 +496,7 @@ final class AppState {
     }
 
     private func sanitizedTagName(_ name: String) -> String {
-        name.filter { !$0.isWhitespace }
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     
     func deleteTag(_ tag: Tag) async throws {
@@ -620,11 +645,62 @@ final class AppState {
         selectedTypeFilters.removeAll()
         searchDateRange = nil
     }
+    
+    func recoverDatabaseIfNeeded(for error: Error, context: String) async -> Bool {
+        await recoverFromDatabaseCorruptionIfNeeded(error, context: context)
+    }
 }
 
 // MARK: - Tag Usage
 
 private extension AppState {
+    func recoverFromDatabaseCorruptionIfNeeded(_ error: Error, context: String) async -> Bool {
+        guard isDatabaseCorruption(error) else { return false }
+        guard !isRecoveringCorruptedDatabase else { return true }
+        
+        isRecoveringCorruptedDatabase = true
+        defer { isRecoveringCorruptedDatabase = false }
+        
+        print("[AppState] Corrupted database detected during \(context). Rebuilding local index...")
+        
+        do {
+            try database.rebuildAfterCorruption()
+            invalidateDuplicateCache()
+            selectedAssetIds.removeAll()
+            lastIndexDate = nil
+            tags = []
+            pinnedTags = []
+            recentTags = []
+            
+            if hasPhotoAccess {
+                try await indexingService.performFullIndex()
+                lastIndexDate = Date()
+            }
+            
+            await refreshTags()
+            await refreshStatistics()
+            print("[AppState] Database recovery completed successfully.")
+            return true
+        } catch {
+            print("[AppState] Database recovery failed: \(error)")
+            return false
+        }
+    }
+    
+    func isDatabaseCorruption(_ error: Error) -> Bool {
+        guard let dbError = error as? DatabaseError else {
+            return false
+        }
+        
+        return dbError.resultCode == .SQLITE_CORRUPT ||
+               dbError.resultCode == .SQLITE_NOTADB ||
+               dbError.extendedResultCode == .SQLITE_CORRUPT ||
+               dbError.extendedResultCode == .SQLITE_CORRUPT_VTAB ||
+               dbError.extendedResultCode == .SQLITE_CORRUPT_INDEX ||
+               dbError.extendedResultCode == .SQLITE_CORRUPT_SEQUENCE ||
+               dbError.extendedResultCode == .SQLITE_NOTADB
+    }
+    
     func loadTagUsage() {
         do {
             let records = try database.fetchTagUsageByTagId()

@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import GRDB
+@preconcurrency import GRDB
 import Vision
 
 /// The application's database manager
@@ -26,10 +26,8 @@ final class AppDatabase: Sendable {
     private var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         
-        #if DEBUG
-        // Speed up development by nuking the database when migrations change
-        migrator.eraseDatabaseOnSchemaChange = true
-        #endif
+        // Never erase user data automatically in-app, even in debug.
+        migrator.eraseDatabaseOnSchemaChange = false
         
         // v1: Initial schema
         migrator.registerMigration("v1") { db in
@@ -187,6 +185,7 @@ final class AppDatabase: Sendable {
             
             try db.execute(sql: """
                 CREATE TRIGGER IF NOT EXISTS asset_descriptions_ad AFTER DELETE ON indexed_assets
+                WHEN OLD.description IS NOT NULL
                 BEGIN
                     INSERT INTO asset_descriptions_fts(asset_descriptions_fts, rowid, description) 
                     VALUES ('delete', OLD.id, OLD.description);
@@ -194,10 +193,18 @@ final class AppDatabase: Sendable {
                 """)
             
             try db.execute(sql: """
-                CREATE TRIGGER IF NOT EXISTS asset_descriptions_au AFTER UPDATE OF description ON indexed_assets
+                CREATE TRIGGER IF NOT EXISTS asset_descriptions_au_delete AFTER UPDATE OF description ON indexed_assets
+                WHEN OLD.description IS NOT NULL AND OLD.description IS NOT NEW.description
                 BEGIN
                     INSERT INTO asset_descriptions_fts(asset_descriptions_fts, rowid, description) 
                     VALUES ('delete', OLD.id, OLD.description);
+                END
+                """)
+            
+            try db.execute(sql: """
+                CREATE TRIGGER IF NOT EXISTS asset_descriptions_au_insert AFTER UPDATE OF description ON indexed_assets
+                WHEN NEW.description IS NOT NULL AND OLD.description IS NOT NEW.description
+                BEGIN
                     INSERT INTO asset_descriptions_fts(rowid, description) VALUES (NEW.id, NEW.description);
                 END
                 """)
@@ -209,6 +216,64 @@ final class AppDatabase: Sendable {
                 t.add(column: "isFavorite", .boolean).notNull().defaults(to: false)
             }
         }
+        
+        // v9: Rebuild FTS and triggers with null-safe update semantics.
+        migrator.registerMigration("v9") { db in
+            try db.execute(sql: "DROP TRIGGER IF EXISTS asset_descriptions_ai")
+            try db.execute(sql: "DROP TRIGGER IF EXISTS asset_descriptions_ad")
+            try db.execute(sql: "DROP TRIGGER IF EXISTS asset_descriptions_au")
+            try db.execute(sql: "DROP TRIGGER IF EXISTS asset_descriptions_au_delete")
+            try db.execute(sql: "DROP TRIGGER IF EXISTS asset_descriptions_au_insert")
+            try db.execute(sql: "DROP TABLE IF EXISTS asset_descriptions_fts")
+            
+            try db.execute(sql: """
+                CREATE VIRTUAL TABLE asset_descriptions_fts USING fts5(
+                    description,
+                    content='indexed_assets',
+                    content_rowid='id',
+                    tokenize='porter unicode61 remove_diacritics 2'
+                )
+                """)
+            
+            try db.execute(sql: """
+                INSERT INTO asset_descriptions_fts(rowid, description)
+                SELECT id, description FROM indexed_assets WHERE description IS NOT NULL
+                """)
+            
+            try db.execute(sql: """
+                CREATE TRIGGER asset_descriptions_ai AFTER INSERT ON indexed_assets
+                WHEN NEW.description IS NOT NULL
+                BEGIN
+                    INSERT INTO asset_descriptions_fts(rowid, description) VALUES (NEW.id, NEW.description);
+                END
+                """)
+            
+            try db.execute(sql: """
+                CREATE TRIGGER asset_descriptions_ad AFTER DELETE ON indexed_assets
+                WHEN OLD.description IS NOT NULL
+                BEGIN
+                    INSERT INTO asset_descriptions_fts(asset_descriptions_fts, rowid, description)
+                    VALUES ('delete', OLD.id, OLD.description);
+                END
+                """)
+            
+            try db.execute(sql: """
+                CREATE TRIGGER asset_descriptions_au_delete AFTER UPDATE OF description ON indexed_assets
+                WHEN OLD.description IS NOT NULL AND OLD.description IS NOT NEW.description
+                BEGIN
+                    INSERT INTO asset_descriptions_fts(asset_descriptions_fts, rowid, description)
+                    VALUES ('delete', OLD.id, OLD.description);
+                END
+                """)
+            
+            try db.execute(sql: """
+                CREATE TRIGGER asset_descriptions_au_insert AFTER UPDATE OF description ON indexed_assets
+                WHEN NEW.description IS NOT NULL AND OLD.description IS NOT NEW.description
+                BEGIN
+                    INSERT INTO asset_descriptions_fts(rowid, description) VALUES (NEW.id, NEW.description);
+                END
+                """)
+        }
 
         return migrator
     }
@@ -217,6 +282,12 @@ final class AppDatabase: Sendable {
 // MARK: - Database Access
 
 extension AppDatabase {
+    /// Erases and recreates the local database schema after corruption.
+    func rebuildAfterCorruption() throws {
+        try dbWriter.erase()
+        try migrator.migrate(dbWriter)
+    }
+    
     /// Provides a read-only database access
     var reader: any DatabaseReader {
         dbWriter
@@ -487,7 +558,7 @@ extension AppDatabase {
     /// Batch insert assets
     func insertAssets(_ assets: [IndexedAsset]) throws {
         try dbWriter.write { db in
-            for var asset in assets {
+            for asset in assets {
                 try asset.insert(db)
             }
         }
@@ -797,7 +868,7 @@ extension AppDatabase {
     
     /// Removes a tag from an asset
     func removeTag(_ tagId: Int64, fromAsset assetId: Int64) throws {
-        try dbWriter.write { db in
+        _ = try dbWriter.write { db in
             try AssetTag
                 .filter(AssetTag.Columns.assetId == assetId && AssetTag.Columns.tagId == tagId)
                 .deleteAll(db)
@@ -806,10 +877,10 @@ extension AppDatabase {
     
     /// Batch assign tags to multiple assets
     func assignTags(_ tagIds: [Int64], toAssets assetIds: [Int64]) throws {
-        try dbWriter.write { db in
+        _ = try dbWriter.write { db in
             for assetId in assetIds {
                 for tagId in tagIds {
-                    var assetTag = AssetTag(assetId: assetId, tagId: tagId)
+                    let assetTag = AssetTag(assetId: assetId, tagId: tagId)
                     try assetTag.insert(db, onConflict: .ignore)
                 }
             }
@@ -1029,7 +1100,8 @@ extension AppDatabase {
             let taggedIds = try Int64.fetchSet(db, sql: "SELECT DISTINCT assetId FROM asset_tags")
             
             return assets.map { asset in
-                (asset: asset, isTagged: taggedIds.contains(asset.id ?? -1))
+                let isTagged = asset.id.map { taggedIds.contains($0) } ?? false
+                return (asset: asset, isTagged: isTagged)
             }
         }
     }
@@ -1045,13 +1117,20 @@ extension AppDatabase {
     
     /// Batch fetch tag counts for multiple assets (optimized)
     func fetchTagCounts(for assetIds: [Int64]) throws -> [Int64: Int] {
-        try dbWriter.read { db in
-            let rows = try Row.fetchAll(db, sql: """
-                SELECT assetId, COUNT(*) as count 
-                FROM asset_tags 
-                WHERE assetId IN (\(assetIds.map { String($0) }.joined(separator: ",")))
-                GROUP BY assetId
-                """)
+        guard !assetIds.isEmpty else { return [:] }
+        
+        return try dbWriter.read { db in
+            let placeholders = Array(repeating: "?", count: assetIds.count).joined(separator: ",")
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT assetId, COUNT(*) as count
+                    FROM asset_tags
+                    WHERE assetId IN (\(placeholders))
+                    GROUP BY assetId
+                    """,
+                arguments: StatementArguments(assetIds)
+            )
             var counts: [Int64: Int] = [:]
             for row in rows {
                 counts[row["assetId"]] = row["count"]

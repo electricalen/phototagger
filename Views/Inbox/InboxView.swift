@@ -115,7 +115,7 @@ struct InboxView: View {
                     ForEach(untaggedAssets) { asset in
                         PhotoGridItem(
                             asset: asset,
-                            isSelected: appState.selectedAssetIds.contains(asset.id ?? 0),
+                            isSelected: asset.id.map { appState.selectedAssetIds.contains($0) } ?? false,
                             isSelectionMode: appState.isInSelectionMode,
                             photoLibrary: appState.photoLibrary,
                             isTagged: false,
@@ -179,7 +179,7 @@ struct InboxView: View {
                     ForEach(taggedAssets) { asset in
                         PhotoGridItem(
                             asset: asset,
-                            isSelected: appState.selectedAssetIds.contains(asset.id ?? 0),
+                            isSelected: asset.id.map { appState.selectedAssetIds.contains($0) } ?? false,
                             isSelectionMode: appState.isInSelectionMode,
                             photoLibrary: appState.photoLibrary,
                             isTagged: true,

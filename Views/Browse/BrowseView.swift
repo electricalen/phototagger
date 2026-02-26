@@ -191,10 +191,10 @@ struct BrowseView: View {
                 ForEach(assets.prefix(20)) { asset in
                     BrowseAssetRow(
                         asset: asset,
-                        tags: assetTagsMap[asset.id ?? 0] ?? [],
+                        tags: asset.id.flatMap { assetTagsMap[$0] } ?? [],
                         highlightText: highlightTerm,
                         photoLibrary: appState.photoLibrary,
-                        isSelected: appState.selectedAssetIds.contains(asset.id ?? 0),
+                        isSelected: asset.id.map { appState.selectedAssetIds.contains($0) } ?? false,
                         isSelectionMode: appState.isInSelectionMode
                     )
                     .onTapGesture {
@@ -263,10 +263,10 @@ struct BrowseView: View {
                     ForEach(assets) { asset in
                         BrowseAssetRow(
                             asset: asset,
-                            tags: assetTagsMap[asset.id ?? 0] ?? [],
+                            tags: asset.id.flatMap { assetTagsMap[$0] } ?? [],
                             highlightText: highlightTerm,
                             photoLibrary: appState.photoLibrary,
-                            isSelected: appState.selectedAssetIds.contains(asset.id ?? 0),
+                            isSelected: asset.id.map { appState.selectedAssetIds.contains($0) } ?? false,
                             isSelectionMode: appState.isInSelectionMode
                         )
                         .onTapGesture {

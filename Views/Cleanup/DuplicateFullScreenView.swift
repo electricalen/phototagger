@@ -38,7 +38,7 @@ struct DuplicateFullScreenView: View {
     var body: some View {
         NavigationStack {
             TabView(selection: $currentIndex) {
-                ForEach(Array(group.enumerated()), id: \.element.id) { index, asset in
+                ForEach(group.enumerated(), id: \.element.id) { index, asset in
                     DuplicateFullScreenPage(
                         asset: asset,
                         photoLibrary: photoLibrary

@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import GRDB
+@preconcurrency import GRDB
 
 /// A saved search query (Smart Collection)
 struct SavedSearch: Codable, Identifiable, Hashable, Sendable {

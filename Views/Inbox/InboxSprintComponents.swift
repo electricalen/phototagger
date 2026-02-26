@@ -135,7 +135,8 @@ struct InboxSprintImageCard: View {
                         withAnimation(.easeOut(duration: 0.2)) {
                             swipeOffset = 400
                         }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(200))
                             onSwipeRight()
                             swipeOffset = 0
                         }
@@ -144,7 +145,8 @@ struct InboxSprintImageCard: View {
                         withAnimation(.easeOut(duration: 0.2)) {
                             swipeOffset = -400
                         }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(200))
                             onSwipeLeft()
                             swipeOffset = 0
                         }
@@ -156,8 +158,11 @@ struct InboxSprintImageCard: View {
                     }
                 }
         )
-        .onTapGesture {
-            onTap()
+        .overlay {
+            Button(action: onTap) {
+                Color.clear
+            }
+            .buttonStyle(.plain)
         }
     }
 }

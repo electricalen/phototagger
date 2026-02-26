@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import GRDB
+@preconcurrency import GRDB
 
 struct TagUsageRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     static let databaseTableName = "tag_usage"

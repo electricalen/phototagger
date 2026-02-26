@@ -663,7 +663,7 @@ struct HighlightedText: View {
             // Add highlighted text
             result = result + Text(text[range])
                 .fontWeight(.semibold)
-                .foregroundColor(.blue)
+                .foregroundStyle(.blue)
             
             currentIndex = range.upperBound
         }
@@ -701,4 +701,3 @@ private struct BrowsePopularTagChip: View {
         }
     }
 }
-

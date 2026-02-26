@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import GRDB
+@preconcurrency import GRDB
 
 /// Join table linking assets to tags (many-to-many relationship)
 struct AssetTag: Codable, Hashable, Sendable {

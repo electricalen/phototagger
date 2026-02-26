@@ -87,7 +87,7 @@ struct LibraryView: View {
                 ForEach(assets) { asset in
                     PhotoGridItem(
                         asset: asset,
-                        isSelected: appState.selectedAssetIds.contains(asset.id ?? 0),
+                        isSelected: asset.id.map { appState.selectedAssetIds.contains($0) } ?? false,
                         isSelectionMode: appState.isInSelectionMode,
                         photoLibrary: appState.photoLibrary
                     )

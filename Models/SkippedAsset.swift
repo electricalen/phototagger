@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import GRDB
+@preconcurrency import GRDB
 
 /// Represents a photo the user chose to skip in the inbox
 struct SkippedAsset: Codable, FetchableRecord, PersistableRecord, Identifiable, Sendable {

@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import GRDB
+@preconcurrency import GRDB
 
 /// A user-defined rule for automatic tagging
 struct SmartRule: Codable, Identifiable, Hashable, Sendable {

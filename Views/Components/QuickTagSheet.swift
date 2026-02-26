@@ -101,7 +101,7 @@ struct QuickTagSheet: View {
                     ForEach(appState.recentTags.prefix(5)) { tag in
                         TagChipButton(
                             tag: tag,
-                            isSelected: selectedTagIds.contains(tag.id ?? 0),
+                            isSelected: tag.id.map { selectedTagIds.contains($0) } ?? false,
                             onTap: { toggleTag(tag) }
                         )
                     }
@@ -118,14 +118,13 @@ struct QuickTagSheet: View {
         Section("Favorites") {
             FlowLayout(spacing: 8) {
                 ForEach(appState.pinnedTags, id: \.id) { tag in
-                    let tagId = tag.id ?? 0
-                    let isSelected = selectedTagIds.contains(tagId)
+                    let isSelected = tag.id.map { selectedTagIds.contains($0) } ?? false
                     TagChipButton(
                         tag: tag,
                         isSelected: isSelected,
                         onTap: { toggleTag(tag) }
                     )
-                    .id(tagId)
+                    .id(tag.id)
                 }
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))

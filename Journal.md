@@ -301,6 +301,29 @@ The time fence needed a more precise feel than +/- nudges. We swapped the steppe
 
 ## Recent Updates
 
+### Stability + Safety Audit (Feb 26, 2026)
+
+Today was a "tighten every bolt before takeoff" day.
+
+**Bug Hunt Highlights**:
+- Found an indexing race: batched inserts were launched in fire-and-forget tasks, so writes could fail silently or complete out of order.
+- Found nil-ID fallback traps (`id ?? 0`) in selection and tagging paths. If IDs were ever missing, items could look selected or be counted under a fake shared ID.
+- Found a SQL edge case in batch tag-count lookup where an empty list could produce an invalid `IN ()` query.
+- Found swipe animation timing using `DispatchQueue.main.asyncAfter`, which we replaced with structured concurrency.
+
+**Fixes Applied**:
+- Indexing now inserts batches synchronously in-order and bubbles insertion errors instead of swallowing them.
+- Feature-print image requests now correctly wait for non-degraded images and handle cancellation/error paths cleanly.
+- Replaced fragile nil-ID fallbacks in key views with safe optional handling.
+- Hardened `fetchTagCounts` with an empty-input guard and parameterized placeholders.
+- Replaced `DispatchQueue.main.asyncAfter` with `Task.sleep(for:)` in sprint swipe handling.
+- Upgraded project settings to Swift 6.2 and `SWIFT_STRICT_CONCURRENCY = complete`.
+- Improved local DB setup to modern URL APIs and applied file protection metadata for the sqlite file.
+- Fixed tag-name sanitization so names are trimmed instead of stripping every whitespace character.
+
+**Lesson Learned**:
+Silent failure paths are like loose floorboards: you don't notice until someone steps in exactly the wrong place. The app got safer by removing "it probably works" code paths.
+
 ### Inbox + Browse Tab Redesign (Feb 16, 2026)
 
 **The Problem**: The original Library tab tried to do everything - show all photos, search, filter, and tag. It was overwhelming.
@@ -354,5 +377,5 @@ The time fence needed a more precise feel than +/- nudges. We swapped the steppe
 
 ---
 
-*Last updated: February 17, 2026*
+*Last updated: February 26, 2026*
 *Written by Claude + Human collaboration*

@@ -44,7 +44,7 @@ struct TagsView: View {
                         ForEach(tags) { tag in
                             TagRow(
                                 tag: tag,
-                                usageCount: tagUsageCounts[tag.id ?? 0] ?? 0,
+                                usageCount: tag.id.flatMap { tagUsageCounts[$0] } ?? 0,
                                 onTap: { selectedTag = tag }
                             )
                             .swipeActions(edge: .trailing) {
@@ -133,7 +133,7 @@ struct TagsView: View {
                     ForEach(appState.pinnedTags) { tag in
                         PinnedTagCard(
                             tag: tag,
-                            usageCount: tagUsageCounts[tag.id ?? 0] ?? 0
+                            usageCount: tag.id.flatMap { tagUsageCounts[$0] } ?? 0
                         ) {
                             selectedTag = tag
                         }
