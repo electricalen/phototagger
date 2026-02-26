@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		875B6D872F508B0000E8425B /* SkippedAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D862F508AFF00E8425B /* SkippedAsset.swift */; };
 		878AD7122F438990007B1C90 /* AssetType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8C2F4382B100FB78D7 /* AssetType.swift */; };
 		878AD7132F438990007B1C90 /* Tag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8D2F4382B100FB78D7 /* Tag.swift */; };
 		878AD7142F438990007B1C90 /* IndexedAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */; };
@@ -28,7 +29,6 @@
 		878AD7242F438990007B1C90 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB972F43838000FB78D7 /* MainTabView.swift */; };
 		878AD7282F438F75007B1C90 /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7272F438F75007B1C90 /* InboxView.swift */; };
 		878AD72A2F438FA5007B1C90 /* BrowseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7292F438FA5007B1C90 /* BrowseView.swift */; };
-		878AD72C2F439250007B1C90 /* Outtake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD72B2F439250007B1C90 /* Outtake.swift */; };
 		878AD72E2F4393E3007B1C90 /* InboxSprintModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD72D2F4393E3007B1C90 /* InboxSprintModel.swift */; };
 		878AD7302F43940C007B1C90 /* InboxSprintView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD72F2F43940C007B1C90 /* InboxSprintView.swift */; };
 		878AD7322F439758007B1C90 /* TagUsageRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7312F439758007B1C90 /* TagUsageRecord.swift */; };
@@ -36,7 +36,6 @@
 		878AD7362F44CBA3007B1C90 /* DuplicatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7352F44CBA3007B1C90 /* DuplicatesView.swift */; };
 		878AD7382F44CBBD007B1C90 /* ScreenshotsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7372F44CBBD007B1C90 /* ScreenshotsView.swift */; };
 		878AD73A2F44CBDD007B1C90 /* LargeVideosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7392F44CBDD007B1C90 /* LargeVideosView.swift */; };
-		878AD73C2F44CBEC007B1C90 /* UntaggedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD73B2F44CBEC007B1C90 /* UntaggedView.swift */; };
 		878AD73E2F44CD83007B1C90 /* TagPickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD73D2F44CD83007B1C90 /* TagPickerSheet.swift */; };
 		878AD7402F44CD89007B1C90 /* TypePickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD73F2F44CD89007B1C90 /* TypePickerSheet.swift */; };
 		878AD7422F44CD95007B1C90 /* FilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7412F44CD95007B1C90 /* FilterSheet.swift */; };
@@ -63,9 +62,9 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		875B6D862F508AFF00E8425B /* SkippedAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkippedAsset.swift; sourceTree = "<group>"; };
 		878AD7272F438F75007B1C90 /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
 		878AD7292F438FA5007B1C90 /* BrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowseView.swift; sourceTree = "<group>"; };
-		878AD72B2F439250007B1C90 /* Outtake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outtake.swift; sourceTree = "<group>"; };
 		878AD72D2F4393E3007B1C90 /* InboxSprintModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxSprintModel.swift; sourceTree = "<group>"; };
 		878AD72F2F43940C007B1C90 /* InboxSprintView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxSprintView.swift; sourceTree = "<group>"; };
 		878AD7312F439758007B1C90 /* TagUsageRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagUsageRecord.swift; sourceTree = "<group>"; };
@@ -73,7 +72,6 @@
 		878AD7352F44CBA3007B1C90 /* DuplicatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicatesView.swift; sourceTree = "<group>"; };
 		878AD7372F44CBBD007B1C90 /* ScreenshotsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotsView.swift; sourceTree = "<group>"; };
 		878AD7392F44CBDD007B1C90 /* LargeVideosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeVideosView.swift; sourceTree = "<group>"; };
-		878AD73B2F44CBEC007B1C90 /* UntaggedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UntaggedView.swift; sourceTree = "<group>"; };
 		878AD73D2F44CD83007B1C90 /* TagPickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagPickerSheet.swift; sourceTree = "<group>"; };
 		878AD73F2F44CD89007B1C90 /* TypePickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypePickerSheet.swift; sourceTree = "<group>"; };
 		878AD7412F44CD95007B1C90 /* FilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterSheet.swift; sourceTree = "<group>"; };
@@ -168,8 +166,8 @@
 				8794CB8F2F4382B200FB78D7 /* AssetTag.swift */,
 				8794CB902F4382B300FB78D7 /* SmartRule.swift */,
 				8794CB912F4382B300FB78D7 /* SavedSearch.swift */,
-				878AD72B2F439250007B1C90 /* Outtake.swift */,
 				878AD7312F439758007B1C90 /* TagUsageRecord.swift */,
+				875B6D862F508AFF00E8425B /* SkippedAsset.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -236,7 +234,6 @@
 				878AD7352F44CBA3007B1C90 /* DuplicatesView.swift */,
 				878AD7372F44CBBD007B1C90 /* ScreenshotsView.swift */,
 				878AD7392F44CBDD007B1C90 /* LargeVideosView.swift */,
-				878AD73B2F44CBEC007B1C90 /* UntaggedView.swift */,
 				878AD75A2F44EA68007B1C90 /* DuplicateFullScreenView.swift */,
 			);
 			path = Cleanup;
@@ -394,6 +391,7 @@
 				878AD7182F438990007B1C90 /* AppDatabase.swift in Sources */,
 				878AD7482F44CE08007B1C90 /* CameraManager.swift in Sources */,
 				878AD7192F438990007B1C90 /* PhotoLibraryService.swift in Sources */,
+				875B6D872F508B0000E8425B /* SkippedAsset.swift in Sources */,
 				878AD71A2F438990007B1C90 /* IndexingService.swift in Sources */,
 				878AD7282F438F75007B1C90 /* InboxView.swift in Sources */,
 				878AD71B2F438990007B1C90 /* AppState.swift in Sources */,
@@ -414,7 +412,6 @@
 				878AD7362F44CBA3007B1C90 /* DuplicatesView.swift in Sources */,
 				878AD7572F44D56C007B1C90 /* SettingsView.swift in Sources */,
 				878AD7212F438990007B1C90 /* OnboardingView.swift in Sources */,
-				878AD73C2F44CBEC007B1C90 /* UntaggedView.swift in Sources */,
 				878AD7222F438990007B1C90 /* PhotoGridItem.swift in Sources */,
 				878AD7302F43940C007B1C90 /* InboxSprintView.swift in Sources */,
 				878AD7232F438990007B1C90 /* QuickTagSheet.swift in Sources */,
@@ -424,7 +421,6 @@
 				878AD73E2F44CD83007B1C90 /* TagPickerSheet.swift in Sources */,
 				878AD72E2F4393E3007B1C90 /* InboxSprintModel.swift in Sources */,
 				878AD7242F438990007B1C90 /* MainTabView.swift in Sources */,
-				878AD72C2F439250007B1C90 /* Outtake.swift in Sources */,
 				87BCC8942F437FEF0065F91E /* ContentView.swift in Sources */,
 				878AD7422F44CD95007B1C90 /* FilterSheet.swift in Sources */,
 				87BCC8952F437FEF0065F91E /* PhototaggerApp.swift in Sources */,

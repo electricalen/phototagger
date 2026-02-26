@@ -108,7 +108,7 @@ final class AppDatabase: Sendable {
             try db.create(index: "idx_asset_tags_tagId", on: "asset_tags", columns: ["tagId"])
         }
 
-        // v2: Outtakes (dismissed inbox items)
+        // v2: Skipped assets (dismissed inbox items)
         migrator.registerMigration("v2") { db in
             try db.create(table: "outtakes") { t in
                 t.column("assetId", .integer).notNull()
@@ -794,30 +794,44 @@ extension AppDatabase {
     }
 }
 
-// MARK: - Outtake Operations
+// MARK: - Skipped Asset Operations
 
 extension AppDatabase {
-    /// Marks an asset as an outtake (dismissed from inbox)
-    func addOuttake(for assetId: Int64) throws {
+    /// Marks an asset as skipped (dismissed from inbox)
+    func addSkippedAsset(for assetId: Int64) throws {
         try dbWriter.write { db in
-            let outtake = Outtake(assetId: assetId)
-            try outtake.insert(db, onConflict: .ignore)
+            let skipped = SkippedAsset(assetId: assetId)
+            try skipped.insert(db, onConflict: .ignore)
         }
     }
 
-    /// Removes an asset from the outtake list
-    func removeOuttake(for assetId: Int64) throws {
+    /// Removes an asset from the skipped list
+    func removeSkippedAsset(for assetId: Int64) throws {
         try dbWriter.write { db in
-            _ = try Outtake
-                .filter(Outtake.Columns.assetId == assetId)
+            _ = try SkippedAsset
+                .filter(SkippedAsset.Columns.assetId == assetId)
                 .deleteAll(db)
         }
     }
 
-    /// Fetches all outtake asset IDs
-    func fetchOuttakeAssetIds() throws -> Set<Int64> {
+    /// Fetches all skipped asset IDs
+    func fetchSkippedAssetIds() throws -> Set<Int64> {
         try dbWriter.read { db in
             try Int64.fetchSet(db, sql: "SELECT assetId FROM outtakes")
+        }
+    }
+
+    /// Returns the count of skipped photos
+    func fetchSkippedAssetCount() throws -> Int {
+        try dbWriter.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM outtakes") ?? 0
+        }
+    }
+
+    /// Clears all skipped assets, resetting them
+    func clearAllSkippedAssets() throws {
+        try dbWriter.write { db in
+            try db.execute(sql: "DELETE FROM outtakes")
         }
     }
 }

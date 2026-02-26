@@ -39,6 +39,25 @@ struct TagPickerSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                // Add Tag option at the top
+                if searchText.isEmpty {
+                    Button {
+                        showingCreateTag = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "plus.circle.fill")
+                                .foregroundStyle(.blue)
+                            
+                            Text("Add Tag")
+                                .foregroundStyle(.blue)
+                            
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                
                 // Quick create option when searching for a tag that doesn't exist
                 if !sanitizedTagName(searchText).isEmpty && !searchMatchesExactTag {
                     Section {
@@ -54,6 +73,7 @@ struct TagPickerSheet: View {
                                 
                                 Spacer()
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         
@@ -72,7 +92,7 @@ struct TagPickerSheet: View {
                             ContentUnavailableView(
                                 "No Tags",
                                 systemImage: "tag",
-                                description: Text("Tap + to create your first tag")
+                                description: Text("Tap Add Tag to create your first tag")
                             )
                         }
                     } else {
@@ -99,6 +119,7 @@ struct TagPickerSheet: View {
                                             .foregroundStyle(.blue)
                                     }
                                 }
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
@@ -109,18 +130,6 @@ struct TagPickerSheet: View {
             .navigationTitle("Select Tags")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingCreateTag = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                }
-                
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         selectedTags = appState.tags.filter { tag in

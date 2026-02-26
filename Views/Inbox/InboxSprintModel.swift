@@ -121,7 +121,7 @@ final class InboxSprintModel {
         // Save description if changed before skipping
         await saveDescriptionIfNeeded()
         
-        await appState.addOuttake(for: assetId)
+        await appState.addSkippedAsset(for: assetId)
         undoStack.append(.skipped(asset: asset))
         selectedTags.removeAll()
         await appState.refreshStatistics()
@@ -180,7 +180,7 @@ final class InboxSprintModel {
 
             case .skipped(let asset):
                 guard let assetId = asset.id else { return }
-                try appState.database.removeOuttake(for: assetId)
+                try appState.database.removeSkippedAsset(for: assetId)
                 // Re-insert the asset back into the queue at current position
                 queue.insert(asset, at: currentIndex)
                 categorizedCount -= 1

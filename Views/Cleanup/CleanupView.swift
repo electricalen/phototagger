@@ -55,8 +55,6 @@ struct CleanupView: View {
             ScreenshotsView(appState: appState)
         case .largeVideos:
             LargeVideosView(appState: appState)
-        case .untagged:
-            UntaggedView(appState: appState)
         }
     }
 }

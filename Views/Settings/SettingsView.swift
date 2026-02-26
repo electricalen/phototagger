@@ -11,6 +11,8 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var appState: AppState
     @State private var showingAbout = false
+    @State private var showingResetSkippedConfirmation = false
+    @State private var skippedPhotosCount = 0
     
     var body: some View {
         NavigationStack {
@@ -37,6 +39,35 @@ struct SettingsView: View {
                     Text("Configure how sensitive duplicate detection is when scanning your library.")
                 }
                 
+                // MARK: - Data Management Section
+                Section {
+                    Button {
+                        showingResetSkippedConfirmation = true
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Reset Skipped Photos")
+                                if skippedPhotosCount > 0 {
+                                    Text("\(skippedPhotosCount) photo\(skippedPhotosCount == 1 ? "" : "s") currently skipped")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Text("No photos currently skipped")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        } icon: {
+                            Image(systemName: "arrow.counterclockwise")
+                        }
+                    }
+                    .disabled(skippedPhotosCount == 0)
+                } header: {
+                    Text("Data Management")
+                } footer: {
+                    Text("Skipped photos are hidden from the Inbox. Resetting will make them appear again.")
+                }
+                
                 // MARK: - About Section
                 Section {
                     NavigationLink {
@@ -47,6 +78,24 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .onAppear {
+                skippedPhotosCount = appState.fetchSkippedPhotosCount()
+            }
+            .confirmationDialog(
+                "Reset Skipped Photos",
+                isPresented: $showingResetSkippedConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Reset \(skippedPhotosCount) Photo\(skippedPhotosCount == 1 ? "" : "s")", role: .destructive) {
+                    Task {
+                        await appState.resetAllSkippedPhotos()
+                        skippedPhotosCount = 0
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This will move all skipped photos back to your Inbox. This action cannot be undone.")
+            }
         }
     }
     

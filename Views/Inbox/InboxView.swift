@@ -19,7 +19,7 @@ struct InboxView: View {
 
     @State private var assets: [IndexedAsset] = []
     @State private var taggedAssetIds: Set<Int64> = []
-    @State private var outtakeAssetIds: Set<Int64> = []
+    @State private var skippedAssetIds: Set<Int64> = []
     @State private var isLoading = true
     @State private var selectedAsset: IndexedAsset?
     @State private var showingTagSheet = false
@@ -33,14 +33,14 @@ struct InboxView: View {
     private var untaggedAssets: [IndexedAsset] {
         assets.filter { asset in
             guard let id = asset.id else { return true }
-            return !taggedAssetIds.contains(id) && !outtakeAssetIds.contains(id)
+            return !taggedAssetIds.contains(id) && !skippedAssetIds.contains(id)
         }
     }
 
     private var taggedAssets: [IndexedAsset] {
         assets.filter { asset in
             guard let id = asset.id else { return false }
-            return taggedAssetIds.contains(id) && !outtakeAssetIds.contains(id)
+            return taggedAssetIds.contains(id) && !skippedAssetIds.contains(id)
         }
     }
 
@@ -310,7 +310,7 @@ struct InboxView: View {
                 taggedAssetIds = Set(counts.filter { $0.value > 0 }.keys)
             }
 
-            outtakeAssetIds = try appState.database.fetchOuttakeAssetIds()
+            skippedAssetIds = try appState.database.fetchSkippedAssetIds()
         } catch {
             print("Error loading assets: \(error)")
         }

@@ -12,7 +12,6 @@ enum CleanupModule: String, CaseIterable, Identifiable {
     case duplicates = "Duplicates"
     case screenshots = "Screenshots"
     case largeVideos = "Large Videos"
-    case untagged = "Untagged"
     
     var id: String { rawValue }
     
@@ -21,7 +20,6 @@ enum CleanupModule: String, CaseIterable, Identifiable {
         case .duplicates: "square.on.square"
         case .screenshots: "camera.viewfinder"
         case .largeVideos: "film"
-        case .untagged: "tag.slash"
         }
     }
     
@@ -30,7 +28,6 @@ enum CleanupModule: String, CaseIterable, Identifiable {
         case .duplicates: .orange
         case .screenshots: .purple
         case .largeVideos: .red
-        case .untagged: .gray
         }
     }
     
@@ -39,7 +36,6 @@ enum CleanupModule: String, CaseIterable, Identifiable {
         case .duplicates: "Find similar and duplicate photos"
         case .screenshots: "Review and clean up screenshots"
         case .largeVideos: "Find videos taking up space"
-        case .untagged: "Photos without any tags"
         }
     }
 }

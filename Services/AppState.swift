@@ -407,11 +407,29 @@ final class AppState {
         await refreshStatistics()
     }
 
-    func addOuttake(for assetId: Int64) async {
+    func addSkippedAsset(for assetId: Int64) async {
         do {
-            try database.addOuttake(for: assetId)
+            try database.addSkippedAsset(for: assetId)
         } catch {
-            print("Error adding outtake: \(error)")
+            print("Error adding skipped asset: \(error)")
+        }
+    }
+
+    func fetchSkippedPhotosCount() -> Int {
+        do {
+            return try database.fetchSkippedAssetCount()
+        } catch {
+            print("Error fetching skipped asset count: \(error)")
+            return 0
+        }
+    }
+
+    func resetAllSkippedPhotos() async {
+        do {
+            try database.clearAllSkippedAssets()
+            await refreshStatistics()
+        } catch {
+            print("Error clearing skipped assets: \(error)")
         }
     }
 
