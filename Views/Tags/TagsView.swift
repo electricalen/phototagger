@@ -165,6 +165,7 @@ struct TagsView: View {
     private func togglePinned(_ tag: Tag) {
         var updatedTag = tag
         updatedTag.isPinned.toggle()
+        AnalyticsService.trackTagPinToggled(pinned: updatedTag.isPinned)
         Task {
             try? await appState.updateTag(updatedTag)
         }

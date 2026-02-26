@@ -88,6 +88,7 @@ struct SettingsView: View {
                 titleVisibility: .visible
             ) {
                 Button("Reset \(skippedPhotosCount) Photo\(skippedPhotosCount == 1 ? "" : "s")", role: .destructive) {
+                    AnalyticsService.trackSkippedPhotosReset(count: skippedPhotosCount)
                     Task {
                         await appState.resetAllSkippedPhotos()
                         skippedPhotosCount = 0
@@ -155,6 +156,7 @@ struct DuplicateDetectionSettingsView: View {
                 ForEach(AppState.HashAlgorithm.allCases, id: \.self) { algorithm in
                     Button {
                         appState.duplicateHashAlgorithm = algorithm
+                        AnalyticsService.trackSettingChanged("hashAlgorithm")
                     } label: {
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: appState.duplicateHashAlgorithm == algorithm ? "checkmark.circle.fill" : "circle")

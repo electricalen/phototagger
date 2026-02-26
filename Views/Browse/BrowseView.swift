@@ -44,6 +44,7 @@ struct BrowseView: View {
                         // User pressed return - commit the search
                         searchCommitted = true
                         isSearching = false
+                        AnalyticsService.trackSearchPerformed(resultCount: assets.count)
                     }
                 )
                 .onChange(of: searchText) { _, newValue in
@@ -416,6 +417,7 @@ struct BrowseView: View {
     
     /// Delete selected photos
     private func deleteSelectedPhotos() {
+        AnalyticsService.trackPhotosDeleted(context: "browse", count: appState.selectedAssetIds.count)
         CrashlyticsService.logAction("browse_delete_photos", parameters: [
             "count": "\(appState.selectedAssetIds.count)"
         ])

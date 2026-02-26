@@ -334,6 +334,7 @@ final class AppState {
     func requestPhotoAuthorization() async {
         CrashlyticsService.logAction("request_photo_authorization")
         authorizationStatus = await photoLibrary.requestAuthorization()
+        AnalyticsService.trackPhotoAuthorizationStatus(String(describing: authorizationStatus))
         CrashlyticsService.setCustomValue(String(describing: authorizationStatus), forKey: "photo_access")
     }
     
@@ -434,6 +435,7 @@ final class AppState {
         var mutableAsset = asset
         mutableAsset.description = finalDescription
         try database.saveAsset(&mutableAsset)
+        AnalyticsService.trackDescriptionSaved()
         CrashlyticsService.logAction("save_description")
 
         print("[AppState] Saved description '\(finalDescription ?? "nil")' to database for asset \(asset.localIdentifier)")
@@ -484,6 +486,7 @@ final class AppState {
         var tag = Tag(name: sanitizedName, groupName: groupName, colorHex: colorHex, isPinned: isPinned)
         try database.saveTag(&tag)
         await refreshTags()
+        AnalyticsService.trackTagCreated()
         CrashlyticsService.logAction("tag_created", parameters: ["name": sanitizedName])
         return tag
     }
@@ -505,6 +508,7 @@ final class AppState {
     func deleteTag(_ tag: Tag) async throws {
         try database.deleteTag(tag)
         await refreshTags()
+        AnalyticsService.trackTagDeleted()
         CrashlyticsService.logAction("tag_deleted", parameters: ["name": tag.name])
     }
 
@@ -513,6 +517,7 @@ final class AppState {
         try database.assignTags(tagIds, toAssets: assetIds)
         recordTagUsage(for: tagIds)
         await refreshStatistics()
+        AnalyticsService.trackTagsAssigned(tagCount: tagIds.count, assetCount: assetIds.count)
         CrashlyticsService.logAction("tags_assigned", parameters: [
             "tag_count": "\(tagIds.count)",
             "asset_count": "\(assetIds.count)"

@@ -124,6 +124,7 @@ struct ScreenshotsView: View {
     }
 
     private func deleteSelected() {
+        AnalyticsService.trackScreenshotsDeleted(count: selectedForDeletion.count)
         CrashlyticsService.logAction("delete_screenshots", parameters: [
             "count": "\(selectedForDeletion.count)"
         ])

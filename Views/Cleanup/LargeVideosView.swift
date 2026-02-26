@@ -120,6 +120,7 @@ struct LargeVideosView: View {
     }
     
     private func deleteSelectedVideos() {
+        AnalyticsService.trackLargeVideosDeleted(count: selectedForDeletion.count)
         CrashlyticsService.logAction("delete_large_videos", parameters: [
             "count": "\(selectedForDeletion.count)"
         ])

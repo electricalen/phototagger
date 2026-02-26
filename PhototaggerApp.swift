@@ -8,6 +8,7 @@
 import SwiftUI
 import FirebaseCore
 import FirebaseCrashlytics
+import TelemetryDeck
 
 @main
 struct PhototaggerApp: App {
@@ -17,6 +18,7 @@ struct PhototaggerApp: App {
 
     init() {
         FirebaseApp.configure()
+        AnalyticsService.initialize()
     }
 
     var body: some Scene {
@@ -37,6 +39,7 @@ struct PhototaggerApp: App {
                             do {
                                 let state = try AppState()
                                 appState = state
+                                AnalyticsService.trackAppLaunched()
                                 CrashlyticsService.logState("app_initialized")
                                 CrashlyticsService.setUserId(
                                     UIDevice.current.identifierForVendor?.uuidString ?? "unknown"

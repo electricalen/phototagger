@@ -359,6 +359,7 @@ struct PhotoDetailView: View {
 
     private func sharePhoto() {
         guard image != nil else { return }
+        AnalyticsService.trackPhotoShared()
         CrashlyticsService.logAction("photo_share")
         showingShareSheet = true
     }
@@ -371,6 +372,7 @@ struct PhotoDetailView: View {
         guard let phAsset = appState.photoLibrary.fetchAsset(identifier: asset.localIdentifier) else {
             return
         }
+        AnalyticsService.trackPhotosDeleted(context: "detail", count: 1)
         CrashlyticsService.logAction("photo_delete")
 
         Task {

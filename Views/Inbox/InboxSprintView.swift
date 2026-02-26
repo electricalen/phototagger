@@ -44,6 +44,12 @@ struct InboxSprintView: View {
                     onRestart: { Task { await model.restart() } },
                     onExit: { dismiss() }
                 )
+                .onAppear {
+                    AnalyticsService.trackSprintCompleted(
+                        tagged: model.categorizedCount,
+                        skipped: model.initialCount - model.categorizedCount
+                    )
+                }
             } else {
                 InboxSprintImageCard(
                     image: currentImage,
@@ -107,6 +113,7 @@ struct InboxSprintView: View {
         .task {
             CrashlyticsService.logAction("sprint_started")
             await model.loadQueue()
+            AnalyticsService.trackSprintStarted(photoCount: model.initialCount)
             preloadAdjacentImages()
         }
         .task(id: model.currentAsset?.id) {

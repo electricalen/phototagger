@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		871841BA2F50C3970053A6B5 /* TelemetryClient in Frameworks */ = {isa = PBXBuildFile; productRef = 871841B92F50C3970053A6B5 /* TelemetryClient */; };
+		871841BC2F50C3970053A6B5 /* TelemetryDeck in Frameworks */ = {isa = PBXBuildFile; productRef = 871841BB2F50C3970053A6B5 /* TelemetryDeck */; };
+		871841BD2F50C4000053A6B5 /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871841BE2F50C4000053A6B5 /* AnalyticsService.swift */; };
 		8757CB342F50B554009482C4 /* FirebaseAppDistribution-Beta in Frameworks */ = {isa = PBXBuildFile; productRef = 8757CB332F50B554009482C4 /* FirebaseAppDistribution-Beta */; };
 		8757CB362F50B554009482C4 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8757CB352F50B554009482C4 /* FirebaseCore */; };
 		8757CB382F50B554009482C4 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 8757CB372F50B554009482C4 /* FirebaseCrashlytics */; };
@@ -67,6 +70,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		871841BE2F50C4000053A6B5 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
 		8757CB3A2F50C000009482C4 /* CrashlyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashlyticsService.swift; sourceTree = "<group>"; };
 		875B6D862F508AFF00E8425B /* SkippedAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkippedAsset.swift; sourceTree = "<group>"; };
 		875B6D882F508DB000E8425B /* LibraryStatistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStatistics.swift; sourceTree = "<group>"; };
@@ -128,10 +132,12 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				871841BA2F50C3970053A6B5 /* TelemetryClient in Frameworks */,
 				8794CBA52F4386A300FB78D7 /* GRDB in Frameworks */,
 				8757CB382F50B554009482C4 /* FirebaseCrashlytics in Frameworks */,
 				8757CB362F50B554009482C4 /* FirebaseCore in Frameworks */,
 				8757CB342F50B554009482C4 /* FirebaseAppDistribution-Beta in Frameworks */,
+				871841BC2F50C3970053A6B5 /* TelemetryDeck in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -197,6 +203,7 @@
 				8794CB942F43832A00FB78D7 /* IndexingService.swift */,
 				8794CB952F43835200FB78D7 /* AppState.swift */,
 				8757CB3A2F50C000009482C4 /* CrashlyticsService.swift */,
+				871841BE2F50C4000053A6B5 /* AnalyticsService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -332,6 +339,8 @@
 				8757CB332F50B554009482C4 /* FirebaseAppDistribution-Beta */,
 				8757CB352F50B554009482C4 /* FirebaseCore */,
 				8757CB372F50B554009482C4 /* FirebaseCrashlytics */,
+				871841B92F50C3970053A6B5 /* TelemetryClient */,
+				871841BB2F50C3970053A6B5 /* TelemetryDeck */,
 			);
 			productName = Phototagger;
 			productReference = 87BCC8812F437F830065F91E /* PhotoCrate.app */;
@@ -364,6 +373,7 @@
 			packageReferences = (
 				8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */,
 				8757CB322F50B554009482C4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				871841B82F50C3970053A6B5 /* XCRemoteSwiftPackageReference "SwiftSDK" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 87BCC8822F437F830065F91E /* Products */;
@@ -469,6 +479,7 @@
 				878AD7422F44CD95007B1C90 /* FilterSheet.swift in Sources */,
 				87BCC8952F437FEF0065F91E /* PhototaggerApp.swift in Sources */,
 				8757CB3B2F50C000009482C4 /* CrashlyticsService.swift in Sources */,
+				871841BD2F50C4000053A6B5 /* AnalyticsService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -612,12 +623,13 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.craftedcore.photocrate;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.opm.photoshelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -647,12 +659,13 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.craftedcore.photocrate;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.opm.photoshelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -688,6 +701,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		871841B82F50C3970053A6B5 /* XCRemoteSwiftPackageReference "SwiftSDK" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/TelemetryDeck/SwiftSDK";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.11.0;
+			};
+		};
 		8757CB322F50B554009482C4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
@@ -707,6 +728,16 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		871841B92F50C3970053A6B5 /* TelemetryClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 871841B82F50C3970053A6B5 /* XCRemoteSwiftPackageReference "SwiftSDK" */;
+			productName = TelemetryClient;
+		};
+		871841BB2F50C3970053A6B5 /* TelemetryDeck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 871841B82F50C3970053A6B5 /* XCRemoteSwiftPackageReference "SwiftSDK" */;
+			productName = TelemetryDeck;
+		};
 		8757CB332F50B554009482C4 /* FirebaseAppDistribution-Beta */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8757CB322F50B554009482C4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;

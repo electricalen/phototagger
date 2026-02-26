@@ -186,6 +186,7 @@ struct DuplicatesView: View {
     }
     
     private func deleteUncheckedPhotos() {
+        AnalyticsService.trackPhotosDeleted(context: "duplicates", count: uncheckedItemsToDeleteCount)
         CrashlyticsService.logAction("delete_duplicate_unchecked", parameters: [
             "count": "\(uncheckedItemsToDeleteCount)"
         ])
@@ -308,6 +309,7 @@ struct DuplicatesView: View {
             duplicateGroups = newGroups
             appState.updateDuplicateCache(groups: newGroups)
             checkedAssetIds = []
+            AnalyticsService.trackDuplicateScanCompleted(groupsFound: newGroups.count)
         } catch is CancellationError {
             print("[DuplicatesView] Comparison cancelled")
         } catch {

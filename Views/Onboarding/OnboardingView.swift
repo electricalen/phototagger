@@ -69,6 +69,7 @@ struct OnboardingView: View {
     }
 
     private func completeOnboarding() {
+        AnalyticsService.trackOnboardingCompleted()
         CrashlyticsService.logAction("onboarding_completed")
         appState.hasCompletedOnboarding = true
         Task {

@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>io.craftedcore.photocrate</string>
+	<string>com.opm.photocrate</string>
 	<key>PROJECT_ID</key>
 	<string>photocrate-28304</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:820200500847:ios:e5142989011cba7993679a</string>
+	<string>1:820200500847:ios:380408a9acc37e8c93679a</string>
 </dict>
 </plist>

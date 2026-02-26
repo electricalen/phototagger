@@ -187,6 +187,7 @@ struct CaptureView: View {
     }
     
     private func capturePhoto() {
+        AnalyticsService.trackCaptureUsed()
         CrashlyticsService.logAction("capture_photo")
         // In a real implementation, this would capture from the camera
         CameraManager.shared.capturePhoto { image in
