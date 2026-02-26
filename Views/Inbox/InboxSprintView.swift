@@ -103,7 +103,9 @@ struct InboxSprintView: View {
                 .disabled(!model.canUndo)
             }
         }
+        .trackScreen("InboxSprintView")
         .task {
+            CrashlyticsService.logAction("sprint_started")
             await model.loadQueue()
             preloadAdjacentImages()
         }

@@ -271,24 +271,29 @@ final class AppDatabase: Sendable {
                 """)
         }
 
-        // v10: Remove assetType concept
+        // v10: Remove assetType concept (guards for fresh installs where columns never existed)
         migrator.registerMigration("v10") { db in
-            // Drop the assetType index
             try db.execute(sql: "DROP INDEX IF EXISTS idx_assets_assetType")
 
-            // Remove assetType column from indexed_assets
-            try db.alter(table: "indexed_assets") { t in
-                t.drop(column: "assetType")
+            let assetColumns = try db.columns(in: "indexed_assets").map(\.name)
+            if assetColumns.contains("assetType") {
+                try db.alter(table: "indexed_assets") { t in
+                    t.drop(column: "assetType")
+                }
             }
 
-            // Remove assignedAssetType column from smart_rules
-            try db.alter(table: "smart_rules") { t in
-                t.drop(column: "assignedAssetType")
+            let ruleColumns = try db.columns(in: "smart_rules").map(\.name)
+            if ruleColumns.contains("assignedAssetType") {
+                try db.alter(table: "smart_rules") { t in
+                    t.drop(column: "assignedAssetType")
+                }
             }
 
-            // Remove assetTypes column from saved_searches
-            try db.alter(table: "saved_searches") { t in
-                t.drop(column: "assetTypes")
+            let searchColumns = try db.columns(in: "saved_searches").map(\.name)
+            if searchColumns.contains("assetTypes") {
+                try db.alter(table: "saved_searches") { t in
+                    t.drop(column: "assetTypes")
+                }
             }
         }
 

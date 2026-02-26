@@ -96,6 +96,7 @@ struct PhotoDetailView: View {
             } message: {
                 Text("This will delete the photo from your photo library. This action cannot be undone.")
             }
+            .trackScreen("PhotoDetailView")
             .task {
                 await loadImage()
                 await loadTags()
@@ -263,49 +264,56 @@ struct PhotoDetailView: View {
         do {
             assetTags = try appState.database.fetchTags(for: assetId)
         } catch {
+            CrashlyticsService.recordError(error, context: "photo_detail_load_tags")
             print("Error loading tags: \(error)")
         }
     }
-    
+
     private func loadDescription() async {
         do {
             if let freshAsset = try appState.database.fetchAsset(byLocalIdentifier: asset.localIdentifier) {
                 descriptionText = freshAsset.description ?? ""
             }
         } catch {
+            CrashlyticsService.recordError(error, context: "photo_detail_load_description")
             print("Error loading description: \(error)")
         }
     }
-    
+
     private func addTag(_ tag: Tag) {
         guard let assetId = asset.id, let tagId = tag.id else { return }
-        
+        CrashlyticsService.logAction("photo_add_tag", parameters: ["tag": tag.name])
+
         Task {
             do {
                 try appState.database.assignTag(tagId, toAsset: assetId)
                 assetTags.append(tag)
             } catch {
+                CrashlyticsService.recordError(error, context: "photo_detail_add_tag")
                 print("Error adding tag: \(error)")
             }
         }
     }
-    
+
     private func removeTag(_ tag: Tag) {
         guard let assetId = asset.id, let tagId = tag.id else { return }
-        
+        CrashlyticsService.logAction("photo_remove_tag", parameters: ["tag": tag.name])
+
         Task {
             do {
                 try appState.database.removeTag(tagId, fromAsset: assetId)
                 assetTags.removeAll { $0.id == tag.id }
             } catch {
+                CrashlyticsService.recordError(error, context: "photo_detail_remove_tag")
                 print("Error removing tag: \(error)")
             }
         }
     }
-    
+
     private func saveTags() {
         guard let assetId = asset.id else { return }
-        
+        CrashlyticsService.logAction("photo_save_tags", parameters: ["count": "\(assetTags.count)"])
+
         Task {
             do {
                 // Remove all existing tags
@@ -314,11 +322,12 @@ struct PhotoDetailView: View {
                         try appState.database.removeTag(tagId, fromAsset: assetId)
                     }
                 }
-                
+
                 // Add selected tags
                 let tagIds = assetTags.compactMap { $0.id }
                 try appState.database.assignTags(tagIds, toAsset: assetId)
             } catch {
+                CrashlyticsService.recordError(error, context: "photo_detail_save_tags")
                 print("Error saving tags: \(error)")
             }
         }
@@ -339,28 +348,31 @@ struct PhotoDetailView: View {
             print("Error saving description: asset not found")
             return
         }
-        
+
         do {
             try await appState.saveDescription(descriptionText, for: freshAsset)
         } catch {
+            CrashlyticsService.recordError(error, context: "photo_detail_save_description")
             print("Error saving description: \(error)")
         }
     }
-    
+
     private func sharePhoto() {
         guard image != nil else { return }
+        CrashlyticsService.logAction("photo_share")
         showingShareSheet = true
     }
-    
+
     private func deletePhoto() {
         showingDeleteConfirmation = true
     }
-    
+
     private func performDelete() {
         guard let phAsset = appState.photoLibrary.fetchAsset(identifier: asset.localIdentifier) else {
             return
         }
-        
+        CrashlyticsService.logAction("photo_delete")
+
         Task {
             do {
                 try await PHPhotoLibrary.shared().performChanges {
@@ -371,6 +383,7 @@ struct PhotoDetailView: View {
                     dismiss()
                 }
             } catch {
+                CrashlyticsService.recordError(error, context: "photo_detail_delete")
                 print("Error deleting photo: \(error)")
             }
         }

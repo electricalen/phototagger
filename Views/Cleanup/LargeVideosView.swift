@@ -87,6 +87,7 @@ struct LargeVideosView: View {
                 presentVideoPlayer(for: selection.video)
             }
         }
+        .trackScreen("LargeVideosView")
         .task {
             await loadVideos()
         }
@@ -119,6 +120,9 @@ struct LargeVideosView: View {
     }
     
     private func deleteSelectedVideos() {
+        CrashlyticsService.logAction("delete_large_videos", parameters: [
+            "count": "\(selectedForDeletion.count)"
+        ])
         let identifiers = Array(selectedForDeletion)
         let fetchResult = appState.photoLibrary.fetchAssets(identifiers: identifiers)
         var assets: [PHAsset] = []
@@ -130,6 +134,7 @@ struct LargeVideosView: View {
             do {
                 try await appState.photoLibrary.deleteAssets(assets)
             } catch {
+                CrashlyticsService.recordError(error, context: "delete_large_videos")
                 print("Error deleting selected videos: \(error)")
                 return
             }

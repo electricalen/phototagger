@@ -152,6 +152,7 @@ struct DuplicatesView: View {
                 }
             )
         }
+        .trackScreen("DuplicatesView")
         .task {
             startScan()
         }
@@ -185,6 +186,9 @@ struct DuplicatesView: View {
     }
     
     private func deleteUncheckedPhotos() {
+        CrashlyticsService.logAction("delete_duplicate_unchecked", parameters: [
+            "count": "\(uncheckedItemsToDeleteCount)"
+        ])
         var identifiersToDelete: [String] = []
         
         for group in duplicateGroups {
@@ -210,6 +214,7 @@ struct DuplicatesView: View {
             do {
                 try await appState.photoLibrary.deleteAssets(assets)
             } catch {
+                CrashlyticsService.recordError(error, context: "delete_duplicate_photos")
                 print("Error deleting duplicate photos: \(error)")
                 return
             }
@@ -267,6 +272,7 @@ struct DuplicatesView: View {
                 scanTask = nil
                 return
             } catch {
+                CrashlyticsService.recordError(error, context: "duplicate_hash_generation")
                 print("[DuplicatesView] Hash generation error: \(error)")
                 if await appState.recoverDatabaseIfNeeded(for: error, context: "duplicatesHashGeneration") {
                     isGeneratingHashes = false
@@ -305,6 +311,7 @@ struct DuplicatesView: View {
         } catch is CancellationError {
             print("[DuplicatesView] Comparison cancelled")
         } catch {
+            CrashlyticsService.recordError(error, context: "duplicate_comparison")
             print("[DuplicatesView] Comparison error: \(error)")
             if await appState.recoverDatabaseIfNeeded(for: error, context: "duplicatesComparison") {
                 isLoading = false

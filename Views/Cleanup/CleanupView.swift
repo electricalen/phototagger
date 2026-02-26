@@ -45,6 +45,7 @@ struct CleanupView: View {
                 checkPermissions()
             }
             .photoPermissionAlert(issue: $permissionIssue)
+            .trackScreen("CleanupView")
         }
     }
     

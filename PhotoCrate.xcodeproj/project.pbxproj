@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		8757CB342F50B554009482C4 /* FirebaseAppDistribution-Beta in Frameworks */ = {isa = PBXBuildFile; productRef = 8757CB332F50B554009482C4 /* FirebaseAppDistribution-Beta */; };
+		8757CB362F50B554009482C4 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8757CB352F50B554009482C4 /* FirebaseCore */; };
+		8757CB382F50B554009482C4 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 8757CB372F50B554009482C4 /* FirebaseCrashlytics */; };
+		8757CB3B2F50C000009482C4 /* CrashlyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8757CB3A2F50C000009482C4 /* CrashlyticsService.swift */; };
 		875B6D872F508B0000E8425B /* SkippedAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D862F508AFF00E8425B /* SkippedAsset.swift */; };
 		875B6D892F508DB000E8425B /* LibraryStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D882F508DB000E8425B /* LibraryStatistics.swift */; };
 		875B6D8B2F509C3C00E8425B /* PhotoPermissionAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D8A2F509C3C00E8425B /* PhotoPermissionAlert.swift */; };
@@ -59,9 +63,11 @@
 		87BCC8962F437FEF0065F91E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8912F437FEF0065F91E /* Assets.xcassets */; };
 		87BCC8982F4380090065F91E /* Agents.md in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8972F4380090065F91E /* Agents.md */; };
 		87BCC89A2F43809C0065F91E /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8992F43809C0065F91E /* .gitignore */; };
+		87FD3E012F50BED2003A282F /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 87FD3E002F50BED2003A282F /* GoogleService-Info.plist */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		8757CB3A2F50C000009482C4 /* CrashlyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashlyticsService.swift; sourceTree = "<group>"; };
 		875B6D862F508AFF00E8425B /* SkippedAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkippedAsset.swift; sourceTree = "<group>"; };
 		875B6D882F508DB000E8425B /* LibraryStatistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStatistics.swift; sourceTree = "<group>"; };
 		875B6D8A2F509C3C00E8425B /* PhotoPermissionAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPermissionAlert.swift; sourceTree = "<group>"; };
@@ -108,12 +114,13 @@
 		8794CB9E2F4384D800FB78D7 /* CaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureView.swift; sourceTree = "<group>"; };
 		8794CB9F2F43856500FB78D7 /* CLAUDE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CLAUDE.md; sourceTree = "<group>"; };
 		8794CBA12F43859B00FB78D7 /* Journal.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Journal.md; sourceTree = "<group>"; };
-		87BCC8812F437F830065F91E /* Phototagger.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Phototagger.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		87BCC8812F437F830065F91E /* PhotoCrate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhotoCrate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		87BCC8912F437FEF0065F91E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		87BCC8922F437FEF0065F91E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		87BCC8932F437FEF0065F91E /* PhototaggerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhototaggerApp.swift; sourceTree = "<group>"; };
 		87BCC8972F4380090065F91E /* Agents.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Agents.md; sourceTree = "<group>"; };
 		87BCC8992F43809C0065F91E /* .gitignore */ = {isa = PBXFileReference; lastKnownFileType = text; path = .gitignore; sourceTree = "<group>"; };
+		87FD3E002F50BED2003A282F /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -122,6 +129,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				8794CBA52F4386A300FB78D7 /* GRDB in Frameworks */,
+				8757CB382F50B554009482C4 /* FirebaseCrashlytics in Frameworks */,
+				8757CB362F50B554009482C4 /* FirebaseCore in Frameworks */,
+				8757CB342F50B554009482C4 /* FirebaseAppDistribution-Beta in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -186,6 +196,7 @@
 				8794CB932F43830C00FB78D7 /* PhotoLibraryService.swift */,
 				8794CB942F43832A00FB78D7 /* IndexingService.swift */,
 				8794CB952F43835200FB78D7 /* AppState.swift */,
+				8757CB3A2F50C000009482C4 /* CrashlyticsService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -275,6 +286,7 @@
 		87BCC8782F437F830065F91E = {
 			isa = PBXGroup;
 			children = (
+				87FD3E002F50BED2003A282F /* GoogleService-Info.plist */,
 				87BCC8822F437F830065F91E /* Products */,
 				87BCC8972F4380090065F91E /* Agents.md */,
 				87BCC8912F437FEF0065F91E /* Assets.xcassets */,
@@ -293,7 +305,7 @@
 		87BCC8822F437F830065F91E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				87BCC8812F437F830065F91E /* Phototagger.app */,
+				87BCC8812F437F830065F91E /* PhotoCrate.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -301,24 +313,28 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		87BCC8802F437F830065F91E /* Phototagger */ = {
+		87BCC8802F437F830065F91E /* PhotoCrate */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 87BCC88C2F437F840065F91E /* Build configuration list for PBXNativeTarget "Phototagger" */;
+			buildConfigurationList = 87BCC88C2F437F840065F91E /* Build configuration list for PBXNativeTarget "PhotoCrate" */;
 			buildPhases = (
 				87BCC87D2F437F830065F91E /* Sources */,
 				87BCC87E2F437F830065F91E /* Frameworks */,
 				87BCC87F2F437F830065F91E /* Resources */,
+				8757CB3C2F50C100009482C4 /* Upload dSYMs to Crashlytics */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			name = Phototagger;
+			name = PhotoCrate;
 			packageProductDependencies = (
 				8794CBA42F4386A300FB78D7 /* GRDB */,
+				8757CB332F50B554009482C4 /* FirebaseAppDistribution-Beta */,
+				8757CB352F50B554009482C4 /* FirebaseCore */,
+				8757CB372F50B554009482C4 /* FirebaseCrashlytics */,
 			);
 			productName = Phototagger;
-			productReference = 87BCC8812F437F830065F91E /* Phototagger.app */;
+			productReference = 87BCC8812F437F830065F91E /* PhotoCrate.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -336,7 +352,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 87BCC87C2F437F830065F91E /* Build configuration list for PBXProject "Phototagger" */;
+			buildConfigurationList = 87BCC87C2F437F830065F91E /* Build configuration list for PBXProject "PhotoCrate" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -347,13 +363,14 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */,
+				8757CB322F50B554009482C4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 87BCC8822F437F830065F91E /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				87BCC8802F437F830065F91E /* Phototagger */,
+				87BCC8802F437F830065F91E /* PhotoCrate */,
 			);
 		};
 /* End PBXProject section */
@@ -368,10 +385,37 @@
 				87BCC89A2F43809C0065F91E /* .gitignore in Resources */,
 				8794CBA02F43856500FB78D7 /* CLAUDE.md in Resources */,
 				87BCC8962F437FEF0065F91E /* Assets.xcassets in Resources */,
+				87FD3E012F50BED2003A282F /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		8757CB3C2F50C100009482C4 /* Upload dSYMs to Crashlytics */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Upload dSYMs to Crashlytics";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		87BCC87D2F437F830065F91E /* Sources */ = {
@@ -424,6 +468,7 @@
 				87BCC8942F437FEF0065F91E /* ContentView.swift in Sources */,
 				878AD7422F44CD95007B1C90 /* FilterSheet.swift in Sources */,
 				87BCC8952F437FEF0065F91E /* PhototaggerApp.swift in Sources */,
+				8757CB3B2F50C000009482C4 /* CrashlyticsService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -467,7 +512,7 @@
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -530,7 +575,7 @@
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -559,8 +604,9 @@
 				DEVELOPMENT_TEAM = 6T7LQA6CCA;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Phototagger uses the camera to capture photos that you can immediately tag.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Phototagger needs access to your photos to help you organize and tag them.";
+				INFOPLIST_KEY_CFBundleDisplayName = PhotoCrate;
+				INFOPLIST_KEY_NSCameraUsageDescription = "PhotoCrate uses the camera to capture photos that you can immediately tag.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PhotoCrate needs access to your photos to help you organize and tag them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -571,7 +617,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.opm.Phototagger;
+				PRODUCT_BUNDLE_IDENTIFIER = io.craftedcore.photocrate;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -593,8 +639,9 @@
 				DEVELOPMENT_TEAM = 6T7LQA6CCA;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Phototagger uses the camera to capture photos that you can immediately tag.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Phototagger needs access to your photos to help you organize and tag them.";
+				INFOPLIST_KEY_CFBundleDisplayName = PhotoCrate;
+				INFOPLIST_KEY_NSCameraUsageDescription = "PhotoCrate uses the camera to capture photos that you can immediately tag.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PhotoCrate needs access to your photos to help you organize and tag them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -605,7 +652,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.opm.Phototagger;
+				PRODUCT_BUNDLE_IDENTIFIER = io.craftedcore.photocrate;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -620,7 +667,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		87BCC87C2F437F830065F91E /* Build configuration list for PBXProject "Phototagger" */ = {
+		87BCC87C2F437F830065F91E /* Build configuration list for PBXProject "PhotoCrate" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				87BCC88A2F437F840065F91E /* Debug */,
@@ -629,7 +676,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		87BCC88C2F437F840065F91E /* Build configuration list for PBXNativeTarget "Phototagger" */ = {
+		87BCC88C2F437F840065F91E /* Build configuration list for PBXNativeTarget "PhotoCrate" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				87BCC88D2F437F840065F91E /* Debug */,
@@ -641,6 +688,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		8757CB322F50B554009482C4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 12.10.0;
+			};
+		};
 		8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/groue/GRDB.swift";
@@ -652,6 +707,21 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		8757CB332F50B554009482C4 /* FirebaseAppDistribution-Beta */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8757CB322F50B554009482C4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = "FirebaseAppDistribution-Beta";
+		};
+		8757CB352F50B554009482C4 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8757CB322F50B554009482C4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		8757CB372F50B554009482C4 /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8757CB322F50B554009482C4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
+		};
 		8794CBA42F4386A300FB78D7 /* GRDB */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8794CBA32F4386A300FB78D7 /* XCRemoteSwiftPackageReference "GRDB" */;

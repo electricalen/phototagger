@@ -87,6 +87,7 @@ struct InboxView: View {
                 await refresh()
             }
             .photoPermissionAlert(issue: $permissionIssue)
+            .trackScreen("InboxView")
         }
     }
     
@@ -324,6 +325,7 @@ struct InboxView: View {
 
             skippedAssetIds = try appState.database.fetchSkippedAssetIds()
         } catch {
+            CrashlyticsService.recordError(error, context: "inbox_load_assets")
             print("Error loading assets: \(error)")
         }
         isLoading = false

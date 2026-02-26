@@ -138,6 +138,7 @@ struct BrowseView: View {
                 checkPermissionsAndLoad()
             }
             .photoPermissionAlert(issue: $permissionIssue)
+            .trackScreen("BrowseView")
         }
     }
     
@@ -388,6 +389,7 @@ struct BrowseView: View {
                 }
                 assetTagsMap = tagsMap
             } catch {
+                CrashlyticsService.recordError(error, context: "instant_search")
                 print("Error in instant search: \(error)")
             }
         }
@@ -414,6 +416,9 @@ struct BrowseView: View {
     
     /// Delete selected photos
     private func deleteSelectedPhotos() {
+        CrashlyticsService.logAction("browse_delete_photos", parameters: [
+            "count": "\(appState.selectedAssetIds.count)"
+        ])
         let selectedIds = appState.selectedAssetIds
         let selectedAssets = assets.filter { asset in
             guard let id = asset.id else { return false }
@@ -442,6 +447,7 @@ struct BrowseView: View {
                     }
                     appState.exitSelectionMode()
                 } else if let error {
+                    CrashlyticsService.recordError(error, context: "browse_delete_photos")
                     print("Error deleting photos: \(error)")
                 }
             }

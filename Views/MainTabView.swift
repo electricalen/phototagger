@@ -76,6 +76,9 @@ struct MainTabView: View {
             }
         }
         .tint(.blue)
+        .onChange(of: selectedTab) { _, newTab in
+            CrashlyticsService.logScreen("MainTab/\(newTab.rawValue)")
+        }
     }
 }
 

@@ -78,6 +78,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .trackScreen("SettingsView")
             .onAppear {
                 skippedPhotosCount = appState.fetchSkippedPhotosCount()
             }

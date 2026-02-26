@@ -56,17 +56,20 @@ struct OnboardingView: View {
             .padding()
         }
         .background(Color(.systemGroupedBackground))
+        .trackScreen("OnboardingView")
     }
     
     private func requestAccess() {
         isRequestingPermission = true
+        CrashlyticsService.logAction("onboarding_request_access")
         Task {
             await appState.requestPhotoAuthorization()
             isRequestingPermission = false
         }
     }
-    
+
     private func completeOnboarding() {
+        CrashlyticsService.logAction("onboarding_completed")
         appState.hasCompletedOnboarding = true
         Task {
             await appState.startIndexing()

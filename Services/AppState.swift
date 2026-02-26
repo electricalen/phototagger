@@ -287,20 +287,23 @@ final class AppState {
     
     func loadInitialData() async {
         authorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        CrashlyticsService.logState("load_initial_data")
         if hasCompletedOnboarding && hasPhotoAccess {
             photoLibrary.startObservingLibraryChanges()
-            
+
             // Sync with photo library on app launch to handle changes while app was closed
             // This removes deleted photos, updates modified photos, and adds new photos
             await syncWithPhotoLibrary()
         }
-        
+
         do {
             tags = try database.fetchAllTags()
             pinnedTags = try database.fetchPinnedTags()
             loadTagUsage()
             statistics = try database.fetchStatistics()
+            updateCrashlyticsContext()
         } catch {
+            CrashlyticsService.recordError(error, context: "load_initial_data")
             print("Error loading initial data: \(error)")
         }
     }
@@ -311,14 +314,17 @@ final class AppState {
             pinnedTags = try database.fetchPinnedTags()
             loadTagUsage()
         } catch {
+            CrashlyticsService.recordError(error, context: "refresh_tags")
             print("Error refreshing tags: \(error)")
         }
     }
-    
+
     func refreshStatistics() async {
         do {
             statistics = try database.fetchStatistics()
+            updateCrashlyticsContext()
         } catch {
+            CrashlyticsService.recordError(error, context: "refresh_statistics")
             print("Error refreshing statistics: \(error)")
         }
     }
@@ -326,33 +332,38 @@ final class AppState {
     // MARK: - Authorization
     
     func requestPhotoAuthorization() async {
+        CrashlyticsService.logAction("request_photo_authorization")
         authorizationStatus = await photoLibrary.requestAuthorization()
+        CrashlyticsService.setCustomValue(String(describing: authorizationStatus), forKey: "photo_access")
     }
     
     // MARK: - Indexing
     
     func startIndexing() async {
         guard hasPhotoAccess, !isIndexing else { return }
-        
+
         isIndexing = true
-        
+        CrashlyticsService.logState("indexing_started")
+
         do {
             if let lastDate = lastIndexDate {
                 try await indexingService.performIncrementalIndex(since: lastDate)
             } else {
                 try await indexingService.performFullIndex()
             }
-            
+
             lastIndexDate = Date()
             await refreshStatistics()
+            CrashlyticsService.logState("indexing_completed")
         } catch {
             if await recoverFromDatabaseCorruptionIfNeeded(error, context: "startIndexing") {
                 isIndexing = false
                 return
             }
+            CrashlyticsService.recordError(error, context: "indexing")
             print("Indexing error: \(error)")
         }
-        
+
         isIndexing = false
     }
     
@@ -360,12 +371,14 @@ final class AppState {
         do {
             let deleted = try await indexingService.syncDeletions()
             if deleted > 0 {
+                CrashlyticsService.logState("sync_deleted_\(deleted)_assets")
                 await refreshStatistics()
             }
         } catch {
             if await recoverFromDatabaseCorruptionIfNeeded(error, context: "syncDeletions") {
                 return
             }
+            CrashlyticsService.recordError(error, context: "sync_deletions")
             print("Sync deletions error: \(error)")
         }
     }
@@ -380,30 +393,33 @@ final class AppState {
     /// This removes deleted photos, updates modified photos, and adds new photos
     func syncWithPhotoLibrary() async {
         guard hasPhotoAccess else { return }
-        
+        CrashlyticsService.logState("library_sync_started")
+
         do {
             // 1. Remove assets that no longer exist in the photo library
             let deleted = try await indexingService.syncDeletions()
             if deleted > 0 {
                 print("[AppState] Removed \(deleted) deleted photos from index")
             }
-            
+
             // 2. Update any photos that were modified since last indexed
             let updated = try await indexingService.syncModifiedPhotos()
             if updated > 0 {
                 print("[AppState] Updated \(updated) modified photos in index")
             }
-            
+
             // 3. Add any new photos (always full index to catch photos that became
             // accessible after an authorization upgrade from limited to full)
             try await indexingService.performFullIndex()
-            
+
             lastIndexDate = Date()
             await refreshStatistics()
+            CrashlyticsService.logState("library_sync_completed")
         } catch {
             if await recoverFromDatabaseCorruptionIfNeeded(error, context: "syncWithPhotoLibrary") {
                 return
             }
+            CrashlyticsService.recordError(error, context: "library_sync")
             print("Error syncing with photo library: \(error)")
         }
     }
@@ -413,16 +429,18 @@ final class AppState {
         // Normalize empty strings to nil
         let normalized = description?.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalDescription = (normalized?.isEmpty ?? true) ? nil : normalized
-        
+
         // Save to database
         var mutableAsset = asset
         mutableAsset.description = finalDescription
         try database.saveAsset(&mutableAsset)
-        
+        CrashlyticsService.logAction("save_description")
+
         print("[AppState] Saved description '\(finalDescription ?? "nil")' to database for asset \(asset.localIdentifier)")
     }
     
     private func handleLibraryChange() async {
+        CrashlyticsService.logState("library_change_detected")
         // Sync deletions first, then perform incremental index
         do {
             // Remove assets that no longer exist in the photo library
@@ -430,21 +448,22 @@ final class AppState {
             if deleted > 0 {
                 print("[AppState] Synced \(deleted) deleted photos")
             }
-            
+
             // Update any modified photos
             try await syncModifiedPhotos()
-            
+
             // Then add any new photos
             if let lastDate = lastIndexDate {
                 try await indexingService.performIncrementalIndex(since: lastDate)
                 lastIndexDate = Date()
             }
-            
+
             await refreshStatistics()
         } catch {
             if await recoverFromDatabaseCorruptionIfNeeded(error, context: "handleLibraryChange") {
                 return
             }
+            CrashlyticsService.recordError(error, context: "handle_library_change")
             print("Error handling library change: \(error)")
         }
     }
@@ -461,10 +480,11 @@ final class AppState {
         guard !sanitizedName.isEmpty else {
             throw TagValidationError.emptyName
         }
-        
+
         var tag = Tag(name: sanitizedName, groupName: groupName, colorHex: colorHex, isPinned: isPinned)
         try database.saveTag(&tag)
         await refreshTags()
+        CrashlyticsService.logAction("tag_created", parameters: ["name": sanitizedName])
         return tag
     }
     
@@ -485,13 +505,18 @@ final class AppState {
     func deleteTag(_ tag: Tag) async throws {
         try database.deleteTag(tag)
         await refreshTags()
+        CrashlyticsService.logAction("tag_deleted", parameters: ["name": tag.name])
     }
-    
+
     func assignTagsToSelectedAssets(_ tagIds: [Int64]) async throws {
         let assetIds = Array(selectedAssetIds)
         try database.assignTags(tagIds, toAssets: assetIds)
         recordTagUsage(for: tagIds)
         await refreshStatistics()
+        CrashlyticsService.logAction("tags_assigned", parameters: [
+            "tag_count": "\(tagIds.count)",
+            "asset_count": "\(assetIds.count)"
+        ])
     }
     
     func removeTagFromAsset(_ tagId: Int64, assetId: Int64) async throws {
@@ -502,7 +527,9 @@ final class AppState {
     func addSkippedAsset(for assetId: Int64) async {
         do {
             try database.addSkippedAsset(for: assetId)
+            CrashlyticsService.logAction("asset_skipped")
         } catch {
+            CrashlyticsService.recordError(error, context: "add_skipped_asset")
             print("Error adding skipped asset: \(error)")
         }
     }
@@ -511,6 +538,7 @@ final class AppState {
         do {
             return try database.fetchSkippedAssetCount()
         } catch {
+            CrashlyticsService.recordError(error, context: "fetch_skipped_count")
             print("Error fetching skipped asset count: \(error)")
             return 0
         }
@@ -520,7 +548,9 @@ final class AppState {
         do {
             try database.clearAllSkippedAssets()
             await refreshStatistics()
+            CrashlyticsService.logAction("reset_skipped_photos")
         } catch {
+            CrashlyticsService.recordError(error, context: "reset_skipped_photos")
             print("Error clearing skipped assets: \(error)")
         }
     }
@@ -630,6 +660,17 @@ final class AppState {
     func recoverDatabaseIfNeeded(for error: Error, context: String) async -> Bool {
         await recoverFromDatabaseCorruptionIfNeeded(error, context: context)
     }
+
+    /// Push the latest app state snapshot to Crashlytics custom keys.
+    func updateCrashlyticsContext() {
+        CrashlyticsService.updateAppContext(
+            totalAssets: statistics.totalAssets,
+            tagCount: tags.count,
+            photoAccess: String(describing: authorizationStatus),
+            onboardingComplete: hasCompletedOnboarding,
+            hashAlgorithm: duplicateHashAlgorithm.rawValue
+        )
+    }
 }
 
 // MARK: - Tag Usage
@@ -638,12 +679,14 @@ private extension AppState {
     func recoverFromDatabaseCorruptionIfNeeded(_ error: Error, context: String) async -> Bool {
         guard isDatabaseCorruption(error) else { return false }
         guard !isRecoveringCorruptedDatabase else { return true }
-        
+
         isRecoveringCorruptedDatabase = true
         defer { isRecoveringCorruptedDatabase = false }
-        
+
+        CrashlyticsService.logState("database_corruption_detected")
+        CrashlyticsService.recordError(error, context: "database_corruption_\(context)")
         print("[AppState] Corrupted database detected during \(context). Rebuilding local index...")
-        
+
         do {
             try database.rebuildAfterCorruption()
             invalidateDuplicateCache()
@@ -652,17 +695,19 @@ private extension AppState {
             tags = []
             pinnedTags = []
             recentTags = []
-            
+
             if hasPhotoAccess {
                 try await indexingService.performFullIndex()
                 lastIndexDate = Date()
             }
-            
+
             await refreshTags()
             await refreshStatistics()
+            CrashlyticsService.logState("database_recovery_completed")
             print("[AppState] Database recovery completed successfully.")
             return true
         } catch {
+            CrashlyticsService.recordError(error, context: "database_recovery_failed")
             print("[AppState] Database recovery failed: \(error)")
             return false
         }
@@ -691,6 +736,7 @@ private extension AppState {
                 TagUsage(count: record.usageCount, lastUsed: record.lastUsed)
             }
         } catch {
+            CrashlyticsService.recordError(error, context: "load_tag_usage")
             print("Error loading tag usage: \(error)")
         }
     }

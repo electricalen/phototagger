@@ -79,6 +79,7 @@ struct ScreenshotsView: View {
         } message: {
             Text("This will move the screenshots to Recently Deleted in Photos.")
         }
+        .trackScreen("ScreenshotsView")
         .task {
             await loadScreenshots()
         }
@@ -116,12 +117,16 @@ struct ScreenshotsView: View {
         do {
             screenshots = try appState.database.fetchScreenshots()
         } catch {
+            CrashlyticsService.recordError(error, context: "load_screenshots")
             print("Error loading screenshots: \(error)")
         }
         isLoading = false
     }
-    
+
     private func deleteSelected() {
+        CrashlyticsService.logAction("delete_screenshots", parameters: [
+            "count": "\(selectedForDeletion.count)"
+        ])
         let identifiers = screenshots
             .filter { asset in
                 guard let assetId = asset.id else { return false }
@@ -139,6 +144,7 @@ struct ScreenshotsView: View {
             do {
                 try await appState.photoLibrary.deleteAssets(assets)
             } catch {
+                CrashlyticsService.recordError(error, context: "delete_screenshots")
                 print("Error deleting screenshots: \(error)")
                 return
             }

@@ -6,13 +6,19 @@
 //
 
 import SwiftUI
+import FirebaseCore
+import FirebaseCrashlytics
 
 @main
 struct PhototaggerApp: App {
     @State private var appState: AppState?
     @State private var initializationError: Error?
     @State private var isInitializing = false
-    
+
+    init() {
+        FirebaseApp.configure()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -29,8 +35,14 @@ struct PhototaggerApp: App {
                             isInitializing = true
                             defer { isInitializing = false }
                             do {
-                                appState = try AppState()
+                                let state = try AppState()
+                                appState = state
+                                CrashlyticsService.logState("app_initialized")
+                                CrashlyticsService.setUserId(
+                                    UIDevice.current.identifierForVendor?.uuidString ?? "unknown"
+                                )
                             } catch {
+                                CrashlyticsService.recordError(error, context: "app_initialization")
                                 initializationError = error
                             }
                         }

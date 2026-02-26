@@ -41,6 +41,7 @@ struct CaptureView: View {
                 checkPermissions()
             }
             .photoPermissionAlert(issue: $permissionIssue)
+            .trackScreen("CaptureView")
             .sheet(isPresented: $showingTagSheet) {
                 CaptureTagSheet(
                     appState: appState,
@@ -186,21 +187,25 @@ struct CaptureView: View {
     }
     
     private func capturePhoto() {
+        CrashlyticsService.logAction("capture_photo")
         // In a real implementation, this would capture from the camera
         CameraManager.shared.capturePhoto { image in
             capturedImage = image
         }
     }
-    
+
     private func savePhoto() {
         guard let image = capturedImage else { return }
-        
+        CrashlyticsService.logAction("capture_save", parameters: [
+            "tags": "\(selectedTags.count)"
+        ])
+
         // Capture values before async work to ensure we have current state
         let tagsToAssign = selectedTags
         let descriptionToSave = descriptionText
-        
+
         isSaving = true
-        
+
         Task {
             do {
                 // Always save to photos
@@ -264,6 +269,7 @@ struct CaptureView: View {
                 descriptionText = ""
                 
             } catch {
+                CrashlyticsService.recordError(error, context: "capture_save_photo")
                 print("Error saving photo: \(error)")
                 isSaving = false
             }
