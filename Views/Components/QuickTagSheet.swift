@@ -13,7 +13,6 @@ struct QuickTagSheet: View {
     let onDone: () -> Void
     
     @State private var selectedTagIds: Set<Int64> = []
-    @State private var selectedAssetType: AssetType?
     @State private var showingCreateTag = false
     @State private var searchText = ""
     
@@ -40,9 +39,6 @@ struct QuickTagSheet: View {
                     if !appState.pinnedTags.isEmpty && searchText.isEmpty {
                         pinnedTagsSection
                     }
-                    
-                    // Type assignment
-                    typeSection
                     
                     // All tags
                     tagsSection
@@ -131,55 +127,6 @@ struct QuickTagSheet: View {
         }
     }
     
-    // MARK: - Type Section
-    
-    private var typeSection: some View {
-        Section("Set Type") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(AssetType.allCases) { type in
-                        Button {
-                            if selectedAssetType == type {
-                                selectedAssetType = nil
-                            } else {
-                                selectedAssetType = type
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: type.icon)
-                                    .font(.caption)
-                                
-                                Text(type.displayName)
-                                    .font(.subheadline)
-                                
-                                if selectedAssetType == type {
-                                    Image(systemName: "checkmark")
-                                        .font(.caption)
-                                }
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(
-                                selectedAssetType == type
-                                ? Color.blue.opacity(0.2)
-                                : Color(.tertiarySystemFill)
-                            )
-                            .foregroundStyle(
-                                selectedAssetType == type
-                                ? Color.blue
-                                : .primary
-                            )
-                            .clipShape(.capsule)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-        }
-    }
-    
     // MARK: - Tags Section
     
     private var tagsSection: some View {
@@ -236,13 +183,13 @@ struct QuickTagSheet: View {
             .frame(maxWidth: .infinity)
             .padding()
             .background(
-                (selectedTagIds.isEmpty && selectedAssetType == nil)
+                selectedTagIds.isEmpty
                 ? Color.gray
                 : Color.blue
             )
             .clipShape(.rect(cornerRadius: 14))
         }
-        .disabled(selectedTagIds.isEmpty && selectedAssetType == nil)
+        .disabled(selectedTagIds.isEmpty)
         .padding()
         .background(Color(.systemGroupedBackground))
     }
@@ -261,22 +208,10 @@ struct QuickTagSheet: View {
     
     private func applyTags() {
         Task {
-            // Apply tags
             if !selectedTagIds.isEmpty {
                 try? await appState.assignTagsToSelectedAssets(Array(selectedTagIds))
             }
-            
-            // Apply type if selected
-            if let type = selectedAssetType {
-                for assetId in appState.selectedAssetIds {
-                    // Get asset and update type
-                    if var asset = try? appState.database.fetchAllAssets().first(where: { $0.id == assetId }) {
-                        asset.assetType = type
-                        _ = try? appState.database.saveAsset(&asset)
-                    }
-                }
-            }
-            
+
             await appState.refreshStatistics()
             onDone()
         }

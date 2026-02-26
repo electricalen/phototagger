@@ -237,12 +237,6 @@ final class IndexingService {
             let matches = evaluateRule(rule, for: asset)
             
             if matches {
-                // Apply assigned type
-                if let assignedType = rule.assignedAssetType {
-                    asset.assetType = assignedType
-                    try database.saveAsset(&asset)
-                }
-                
                 // Apply assigned tags
                 if let assetId = asset.id, !rule.assignedTagIds.isEmpty {
                     try database.assignTags(rule.assignedTagIds, toAsset: assetId)

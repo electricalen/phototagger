@@ -16,7 +16,6 @@ struct SmartRule: Codable, Identifiable, Hashable, Sendable {
     var conditionType: ConditionType
     var conditionValue: String
     var assignedTagIds: [Int64]
-    var assignedAssetType: AssetType?
     var createdAt: Date
     
     enum ConditionType: String, Codable, CaseIterable, Sendable {
@@ -42,7 +41,6 @@ struct SmartRule: Codable, Identifiable, Hashable, Sendable {
         conditionType: ConditionType,
         conditionValue: String = "",
         assignedTagIds: [Int64] = [],
-        assignedAssetType: AssetType? = nil,
         createdAt: Date = Date()
     ) {
         self.id = id
@@ -51,7 +49,6 @@ struct SmartRule: Codable, Identifiable, Hashable, Sendable {
         self.conditionType = conditionType
         self.conditionValue = conditionValue
         self.assignedTagIds = assignedTagIds
-        self.assignedAssetType = assignedAssetType
         self.createdAt = createdAt
     }
 }
@@ -68,7 +65,6 @@ extension SmartRule: FetchableRecord, PersistableRecord {
         static let conditionType = Column(CodingKeys.conditionType)
         static let conditionValue = Column(CodingKeys.conditionValue)
         static let assignedTagIds = Column(CodingKeys.assignedTagIds)
-        static let assignedAssetType = Column(CodingKeys.assignedAssetType)
         static let createdAt = Column(CodingKeys.createdAt)
     }
     

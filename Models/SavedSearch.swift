@@ -13,7 +13,6 @@ struct SavedSearch: Codable, Identifiable, Hashable, Sendable {
     var id: Int64?
     var name: String
     var tagIds: [Int64]
-    var assetTypes: [AssetType]
     var searchOperator: SearchOperator
     var dateRangeStart: Date?
     var dateRangeEnd: Date?
@@ -30,7 +29,6 @@ struct SavedSearch: Codable, Identifiable, Hashable, Sendable {
         id: Int64? = nil,
         name: String,
         tagIds: [Int64] = [],
-        assetTypes: [AssetType] = [],
         searchOperator: SearchOperator = .and,
         dateRangeStart: Date? = nil,
         dateRangeEnd: Date? = nil,
@@ -41,7 +39,6 @@ struct SavedSearch: Codable, Identifiable, Hashable, Sendable {
         self.id = id
         self.name = name
         self.tagIds = tagIds
-        self.assetTypes = assetTypes
         self.searchOperator = searchOperator
         self.dateRangeStart = dateRangeStart
         self.dateRangeEnd = dateRangeEnd
@@ -60,7 +57,6 @@ extension SavedSearch: FetchableRecord, PersistableRecord {
         static let id = Column(CodingKeys.id)
         static let name = Column(CodingKeys.name)
         static let tagIds = Column(CodingKeys.tagIds)
-        static let assetTypes = Column(CodingKeys.assetTypes)
         static let searchOperator = Column(CodingKeys.searchOperator)
         static let dateRangeStart = Column(CodingKeys.dateRangeStart)
         static let dateRangeEnd = Column(CodingKeys.dateRangeEnd)

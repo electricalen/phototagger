@@ -246,10 +246,7 @@ final class PhotoLibraryService: NSObject, Sendable {
     
     /// Convert a PHAsset to an IndexedAsset for database storage
     func createIndexedAsset(from phAsset: PHAsset) -> IndexedAsset {
-        let isScreenshot = phAsset.mediaSubtypes.contains(.photoScreenshot)
-        let assetType: AssetType = isScreenshot ? .screenshot : .general
-        
-        return IndexedAsset(
+        IndexedAsset(
             localIdentifier: phAsset.localIdentifier,
             creationDate: phAsset.creationDate,
             modificationDate: phAsset.modificationDate,
@@ -258,7 +255,6 @@ final class PhotoLibraryService: NSObject, Sendable {
             pixelWidth: phAsset.pixelWidth,
             pixelHeight: phAsset.pixelHeight,
             duration: phAsset.duration,
-            assetType: assetType,
             isFavorite: phAsset.isFavorite,
             indexedAt: Date()
         )

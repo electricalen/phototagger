@@ -53,7 +53,6 @@ final class AppDatabase: Sendable {
                 t.column("pixelWidth", .integer).notNull().defaults(to: 0)
                 t.column("pixelHeight", .integer).notNull().defaults(to: 0)
                 t.column("duration", .double).notNull().defaults(to: 0)
-                t.column("assetType", .text).notNull().defaults(to: "general")
                 t.column("fileSize", .integer)
                 t.column("perceptualHash", .text)
                 t.column("indexedAt", .datetime).notNull()
@@ -78,7 +77,6 @@ final class AppDatabase: Sendable {
                 t.column("conditionType", .text).notNull()
                 t.column("conditionValue", .text).notNull().defaults(to: "")
                 t.column("assignedTagIds", .blob).notNull() // JSON encoded
-                t.column("assignedAssetType", .text)
                 t.column("createdAt", .datetime).notNull()
             }
             
@@ -87,7 +85,6 @@ final class AppDatabase: Sendable {
                 t.autoIncrementedPrimaryKey("id")
                 t.column("name", .text).notNull()
                 t.column("tagIds", .blob).notNull() // JSON encoded
-                t.column("assetTypes", .blob).notNull() // JSON encoded
                 t.column("searchOperator", .text).notNull().defaults(to: "AND")
                 t.column("dateRangeStart", .datetime)
                 t.column("dateRangeEnd", .datetime)
@@ -99,7 +96,6 @@ final class AppDatabase: Sendable {
             // Performance indexes
             try db.create(index: "idx_assets_localIdentifier", on: "indexed_assets", columns: ["localIdentifier"])
             try db.create(index: "idx_assets_creationDate", on: "indexed_assets", columns: ["creationDate"])
-            try db.create(index: "idx_assets_assetType", on: "indexed_assets", columns: ["assetType"])
             try db.create(index: "idx_assets_perceptualHash", on: "indexed_assets", columns: ["perceptualHash"])
             try db.create(index: "idx_tags_name", on: "tags", columns: ["name"])
             try db.create(index: "idx_tags_isPinned", on: "tags", columns: ["isPinned"])
@@ -275,6 +271,27 @@ final class AppDatabase: Sendable {
                 """)
         }
 
+        // v10: Remove assetType concept
+        migrator.registerMigration("v10") { db in
+            // Drop the assetType index
+            try db.execute(sql: "DROP INDEX IF EXISTS idx_assets_assetType")
+
+            // Remove assetType column from indexed_assets
+            try db.alter(table: "indexed_assets") { t in
+                t.drop(column: "assetType")
+            }
+
+            // Remove assignedAssetType column from smart_rules
+            try db.alter(table: "smart_rules") { t in
+                t.drop(column: "assignedAssetType")
+            }
+
+            // Remove assetTypes column from saved_searches
+            try db.alter(table: "saved_searches") { t in
+                t.drop(column: "assetTypes")
+            }
+        }
+
         return migrator
     }
 }
@@ -417,16 +434,17 @@ extension AppDatabase {
         }
     }
     
-    /// Fetches assets by type
-    func fetchAssets(ofType type: AssetType) throws -> [IndexedAsset] {
+    /// Fetches screenshot assets (mediaSubtypes contains PHAssetMediaSubtype.photoScreenshot bit)
+    func fetchScreenshots() throws -> [IndexedAsset] {
         try dbWriter.read { db in
-            try IndexedAsset
-                .filter(IndexedAsset.Columns.assetType == type.rawValue)
-                .order(IndexedAsset.Columns.creationDate.desc)
-                .fetchAll(db)
+            try IndexedAsset.fetchAll(db, sql: """
+                SELECT * FROM indexed_assets
+                WHERE (mediaSubtypes & 2) != 0
+                ORDER BY creationDate DESC
+                """)
         }
     }
-    
+
     /// Fetches assets that have a specific tag
     func fetchAssets(withTagId tagId: Int64) throws -> [IndexedAsset] {
         try dbWriter.read { db in
@@ -937,7 +955,6 @@ extension AppDatabase {
     /// Search assets with filters
     func searchAssets(
         tagIds: [Int64] = [],
-        assetTypes: [AssetType] = [],
         searchOperator: SavedSearch.SearchOperator = .and,
         dateRange: ClosedRange<Date>? = nil,
         includePhotos: Bool = true,
@@ -945,19 +962,13 @@ extension AppDatabase {
     ) throws -> [IndexedAsset] {
         try dbWriter.read { db in
             var request = IndexedAsset.all()
-            
+
             // Filter by media type
             var mediaTypes: [Int] = []
             if includePhotos { mediaTypes.append(1) }
             if includeVideos { mediaTypes.append(2) }
             if !mediaTypes.isEmpty {
                 request = request.filter(mediaTypes.contains(IndexedAsset.Columns.mediaType))
-            }
-            
-            // Filter by asset type
-            if !assetTypes.isEmpty {
-                let typeStrings = assetTypes.map { $0.rawValue }
-                request = request.filter(typeStrings.contains(IndexedAsset.Columns.assetType))
             }
             
             // Filter by date range
@@ -1156,15 +1167,15 @@ extension AppDatabase {
             let totalTags = try Tag.fetchCount(db)
             
             // Media type breakdown
-            // Screenshots: using assetType column (consistent with ScreenshotsView)
+            // Screenshots: using mediaSubtypes bit flag (PHAssetMediaSubtype.photoScreenshot = 2)
             let screenshotCount = try Int.fetchOne(db, sql: """
-                SELECT COUNT(*) FROM indexed_assets WHERE assetType = 'screenshot'
+                SELECT COUNT(*) FROM indexed_assets WHERE (mediaSubtypes & 2) != 0
                 """) ?? 0
-            
+
             // Photos: mediaType == 1 AND NOT screenshot
             let photoCount = try Int.fetchOne(db, sql: """
-                SELECT COUNT(*) FROM indexed_assets 
-                WHERE mediaType = 1 AND assetType != 'screenshot'
+                SELECT COUNT(*) FROM indexed_assets
+                WHERE mediaType = 1 AND (mediaSubtypes & 2) = 0
                 """) ?? 0
             
             // Videos: mediaType == 2

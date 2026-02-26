@@ -114,7 +114,7 @@ struct ScreenshotsView: View {
     
     private func loadScreenshots() async {
         do {
-            screenshots = try appState.database.fetchAssets(ofType: .screenshot)
+            screenshots = try appState.database.fetchScreenshots()
         } catch {
             print("Error loading screenshots: \(error)")
         }

@@ -10,7 +10,6 @@
 		875B6D872F508B0000E8425B /* SkippedAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D862F508AFF00E8425B /* SkippedAsset.swift */; };
 		875B6D892F508DB000E8425B /* LibraryStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D882F508DB000E8425B /* LibraryStatistics.swift */; };
 		875B6D8B2F509C3C00E8425B /* PhotoPermissionAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D8A2F509C3C00E8425B /* PhotoPermissionAlert.swift */; };
-		878AD7122F438990007B1C90 /* AssetType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8C2F4382B100FB78D7 /* AssetType.swift */; };
 		878AD7132F438990007B1C90 /* Tag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8D2F4382B100FB78D7 /* Tag.swift */; };
 		878AD7142F438990007B1C90 /* IndexedAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */; };
 		878AD7152F438990007B1C90 /* AssetTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8794CB8F2F4382B200FB78D7 /* AssetTag.swift */; };
@@ -39,7 +38,6 @@
 		878AD7382F44CBBD007B1C90 /* ScreenshotsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7372F44CBBD007B1C90 /* ScreenshotsView.swift */; };
 		878AD73A2F44CBDD007B1C90 /* LargeVideosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7392F44CBDD007B1C90 /* LargeVideosView.swift */; };
 		878AD73E2F44CD83007B1C90 /* TagPickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD73D2F44CD83007B1C90 /* TagPickerSheet.swift */; };
-		878AD7402F44CD89007B1C90 /* TypePickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD73F2F44CD89007B1C90 /* TypePickerSheet.swift */; };
 		878AD7422F44CD95007B1C90 /* FilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7412F44CD95007B1C90 /* FilterSheet.swift */; };
 		878AD7442F44CDC8007B1C90 /* CreateTagSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7432F44CDC8007B1C90 /* CreateTagSheet.swift */; };
 		878AD7462F44CDDA007B1C90 /* TagDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AD7452F44CDDA007B1C90 /* TagDetailSheet.swift */; };
@@ -77,7 +75,6 @@
 		878AD7372F44CBBD007B1C90 /* ScreenshotsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotsView.swift; sourceTree = "<group>"; };
 		878AD7392F44CBDD007B1C90 /* LargeVideosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeVideosView.swift; sourceTree = "<group>"; };
 		878AD73D2F44CD83007B1C90 /* TagPickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagPickerSheet.swift; sourceTree = "<group>"; };
-		878AD73F2F44CD89007B1C90 /* TypePickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypePickerSheet.swift; sourceTree = "<group>"; };
 		878AD7412F44CD95007B1C90 /* FilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterSheet.swift; sourceTree = "<group>"; };
 		878AD7432F44CDC8007B1C90 /* CreateTagSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateTagSheet.swift; sourceTree = "<group>"; };
 		878AD7452F44CDDA007B1C90 /* TagDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagDetailSheet.swift; sourceTree = "<group>"; };
@@ -91,7 +88,6 @@
 		878AD7562F44D56C007B1C90 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		878AD7582F44D5A9007B1C90 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		878AD75A2F44EA68007B1C90 /* DuplicateFullScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateFullScreenView.swift; sourceTree = "<group>"; };
-		8794CB8C2F4382B100FB78D7 /* AssetType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetType.swift; sourceTree = "<group>"; };
 		8794CB8D2F4382B100FB78D7 /* Tag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tag.swift; sourceTree = "<group>"; };
 		8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexedAsset.swift; sourceTree = "<group>"; };
 		8794CB8F2F4382B200FB78D7 /* AssetTag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetTag.swift; sourceTree = "<group>"; };
@@ -164,7 +160,6 @@
 		8794CB822F43828300FB78D7 /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				8794CB8C2F4382B100FB78D7 /* AssetType.swift */,
 				8794CB8D2F4382B100FB78D7 /* Tag.swift */,
 				8794CB8E2F4382B200FB78D7 /* IndexedAsset.swift */,
 				8794CB8F2F4382B200FB78D7 /* AssetTag.swift */,
@@ -268,7 +263,6 @@
 				8794CB992F4383C400FB78D7 /* PhotoGridItem.swift */,
 				8794CB9C2F43845E00FB78D7 /* QuickTagSheet.swift */,
 				878AD73D2F44CD83007B1C90 /* TagPickerSheet.swift */,
-				878AD73F2F44CD89007B1C90 /* TypePickerSheet.swift */,
 				878AD7412F44CD95007B1C90 /* FilterSheet.swift */,
 				878AD74B2F44CE44007B1C90 /* FlowLayout.swift */,
 				878AD74D2F44CE49007B1C90 /* TagChip.swift */,
@@ -387,13 +381,11 @@
 				875B6D8B2F509C3C00E8425B /* PhotoPermissionAlert.swift in Sources */,
 				878AD7542F44CECD007B1C90 /* BrowseViewComponents.swift in Sources */,
 				878AD75B2F44EA68007B1C90 /* DuplicateFullScreenView.swift in Sources */,
-				878AD7122F438990007B1C90 /* AssetType.swift in Sources */,
 				878AD7132F438990007B1C90 /* Tag.swift in Sources */,
 				878AD7142F438990007B1C90 /* IndexedAsset.swift in Sources */,
 				878AD74A2F44CE15007B1C90 /* CaptureTagSheet.swift in Sources */,
 				878AD7152F438990007B1C90 /* AssetTag.swift in Sources */,
 				878AD7162F438990007B1C90 /* SmartRule.swift in Sources */,
-				878AD7402F44CD89007B1C90 /* TypePickerSheet.swift in Sources */,
 				878AD7172F438990007B1C90 /* SavedSearch.swift in Sources */,
 				878AD7182F438990007B1C90 /* AppDatabase.swift in Sources */,
 				878AD7482F44CE08007B1C90 /* CameraManager.swift in Sources */,

@@ -217,7 +217,6 @@ final class AppState {
     
     var searchQuery = ""
     var selectedTagFilters: Set<Int64> = []
-    var selectedTypeFilters: Set<AssetType> = []
     var searchDateRange: ClosedRange<Date>?
     
     // MARK: - Initialization
@@ -618,15 +617,13 @@ final class AppState {
     func searchAssets() async throws -> [IndexedAsset] {
         try database.searchAssets(
             tagIds: Array(selectedTagFilters),
-            assetTypes: Array(selectedTypeFilters),
             dateRange: searchDateRange
         )
     }
-    
+
     func clearSearch() {
         searchQuery = ""
         selectedTagFilters.removeAll()
-        selectedTypeFilters.removeAll()
         searchDateRange = nil
     }
     

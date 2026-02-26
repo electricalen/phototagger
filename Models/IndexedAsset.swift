@@ -20,7 +20,6 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
     var pixelWidth: Int
     var pixelHeight: Int
     var duration: Double // For videos
-    var assetType: AssetType
     var fileSize: Int64?
     var perceptualHash: String?
     /// Vision framework feature print data for accurate duplicate detection
@@ -44,7 +43,6 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
         pixelWidth: Int = 0,
         pixelHeight: Int = 0,
         duration: Double = 0,
-        assetType: AssetType = .general,
         fileSize: Int64? = nil,
         perceptualHash: String? = nil,
         featurePrintData: Data? = nil,
@@ -63,7 +61,6 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
         self.pixelWidth = pixelWidth
         self.pixelHeight = pixelHeight
         self.duration = duration
-        self.assetType = assetType
         self.fileSize = fileSize
         self.perceptualHash = perceptualHash
         self.featurePrintData = featurePrintData
@@ -105,7 +102,6 @@ extension IndexedAsset: FetchableRecord, PersistableRecord {
         static let pixelWidth = Column(CodingKeys.pixelWidth)
         static let pixelHeight = Column(CodingKeys.pixelHeight)
         static let duration = Column(CodingKeys.duration)
-        static let assetType = Column(CodingKeys.assetType)
         static let fileSize = Column(CodingKeys.fileSize)
         static let perceptualHash = Column(CodingKeys.perceptualHash)
         static let featurePrintData = Column(CodingKeys.featurePrintData)

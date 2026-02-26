@@ -118,7 +118,7 @@ struct LibraryView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             
-            if !appState.selectedTagFilters.isEmpty || !appState.selectedTypeFilters.isEmpty {
+            if !appState.selectedTagFilters.isEmpty {
                 Button("Clear Filters") {
                     appState.clearSearch()
                     Task { await loadAssets() }
@@ -172,30 +172,10 @@ struct LibraryView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Menu {
-                Button {
-                    showingFilters = true
-                } label: {
-                    Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
-                }
-                
-                Divider()
-                
-                ForEach(AssetType.allCases) { type in
-                    Button {
-                        toggleTypeFilter(type)
-                    } label: {
-                        HStack {
-                            Label(type.displayName, systemImage: type.icon)
-                            if appState.selectedTypeFilters.contains(type) {
-                                Spacer()
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-                }
+            Button {
+                showingFilters = true
             } label: {
-                Image(systemName: appState.selectedTypeFilters.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                Image(systemName: appState.selectedTagFilters.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
             }
         }
         
@@ -235,15 +215,6 @@ struct LibraryView: View {
         }
     }
     
-    private func toggleTypeFilter(_ type: AssetType) {
-        if appState.selectedTypeFilters.contains(type) {
-            appState.selectedTypeFilters.remove(type)
-        } else {
-            appState.selectedTypeFilters.insert(type)
-        }
-        Task { await performSearch() }
-    }
-    
     private func loadAssets() async {
         isLoading = true
         do {
@@ -257,7 +228,7 @@ struct LibraryView: View {
     private func performSearch() async {
         isLoading = true
         do {
-            if appState.searchQuery.isEmpty && appState.selectedTagFilters.isEmpty && appState.selectedTypeFilters.isEmpty {
+            if appState.searchQuery.isEmpty && appState.selectedTagFilters.isEmpty {
                 assets = try appState.database.fetchAllAssets()
             } else {
                 assets = try await appState.searchAssets()

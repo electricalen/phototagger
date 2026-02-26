@@ -14,7 +14,6 @@ struct CaptureView: View {
     @State private var capturedImage: UIImage?
     @State private var showingTagSheet = false
     @State private var selectedTags: [Tag] = []
-    @State private var selectedType: AssetType = .general
     @State private var descriptionText = ""
     @State private var isSaving = false
     @State private var permissionIssue: PhotoPermissionIssue?
@@ -46,13 +45,11 @@ struct CaptureView: View {
                 CaptureTagSheet(
                     appState: appState,
                     selectedTags: $selectedTags,
-                    selectedType: $selectedType,
                     descriptionText: $descriptionText,
                     onSave: savePhoto,
                     onCancel: {
                         capturedImage = nil
                         selectedTags = []
-                        selectedType = .general
                         descriptionText = ""
                     }
                 )
@@ -200,7 +197,6 @@ struct CaptureView: View {
         
         // Capture values before async work to ensure we have current state
         let tagsToAssign = selectedTags
-        let typeToAssign = selectedType
         let descriptionToSave = descriptionText
         
         isSaving = true
@@ -221,7 +217,6 @@ struct CaptureView: View {
                     mediaType: 1,
                     pixelWidth: Int(image.size.width),
                     pixelHeight: Int(image.size.height),
-                    assetType: typeToAssign,
                     description: descriptionToSave.isEmpty ? nil : descriptionToSave
                 )
                 
@@ -230,7 +225,6 @@ struct CaptureView: View {
                     print("[CaptureView] Asset already exists in DB with id=\(existingAsset.id ?? -1), updating...")
                     // Update the existing asset with our metadata
                     var updatedAsset = existingAsset
-                    updatedAsset.assetType = typeToAssign
                     updatedAsset.description = descriptionToSave.isEmpty ? nil : descriptionToSave
                     try appState.database.saveAsset(&updatedAsset)
                     indexedAsset = updatedAsset
@@ -267,7 +261,6 @@ struct CaptureView: View {
                 // Reset state
                 capturedImage = nil
                 selectedTags = []
-                selectedType = .general
                 descriptionText = ""
                 
             } catch {

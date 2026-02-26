@@ -46,11 +46,6 @@ struct PhotoGridItem: View {
                 taggedIndicator
             }
             
-            // Type indicator badge
-            if asset.assetType != .general {
-                typeBadge
-            }
-            
             // Video duration badge
             if asset.isVideo {
                 videoBadge
@@ -77,18 +72,6 @@ struct PhotoGridItem: View {
             .clipShape(Circle())
             .padding(4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-    
-    private var typeBadge: some View {
-        HStack(spacing: 4) {
-            Image(systemName: asset.assetType.icon)
-                .font(.caption2)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(.ultraThinMaterial)
-        .clipShape(.capsule)
-        .padding(4)
     }
     
     private var videoBadge: some View {
@@ -141,8 +124,7 @@ struct PhotoGridItem: View {
 #Preview {
     PhotoGridItem(
         asset: IndexedAsset(
-            localIdentifier: "test",
-            assetType: .screenshot
+            localIdentifier: "test"
         ),
         isSelected: false,
         isSelectionMode: false,

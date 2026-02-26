@@ -17,8 +17,6 @@ struct PhotoDetailView: View {
     @State private var image: UIImage?
     @State private var assetTags: [Tag] = []
     @State private var showingTagPicker = false
-    @State private var showingTypeSheet = false
-    @State private var currentAssetType: AssetType
     @State private var descriptionText: String = ""
     @State private var descriptionSaveTask: Task<Void, Never>?
     @State private var showingDeleteConfirmation = false
@@ -28,7 +26,6 @@ struct PhotoDetailView: View {
     init(asset: IndexedAsset, appState: AppState) {
         self.asset = asset
         self.appState = appState
-        self._currentAssetType = State(initialValue: asset.assetType)
         self._descriptionText = State(initialValue: asset.description ?? "")
     }
     
@@ -43,10 +40,7 @@ struct PhotoDetailView: View {
                     VStack(spacing: 24) {
                         // Description section
                         descriptionSection
-                        
-                        // Type selector
-                        typeSection
-                        
+
                         // Tags section
                         tagsSection
                         
@@ -87,12 +81,6 @@ struct PhotoDetailView: View {
                     appState: appState,
                     selectedTags: $assetTags,
                     onSave: saveTags
-                )
-            }
-            .sheet(isPresented: $showingTypeSheet) {
-                TypePickerSheet(
-                    selectedType: $currentAssetType,
-                    onSave: saveType
                 )
             }
             .sheet(isPresented: $showingShareSheet) {
@@ -156,37 +144,6 @@ struct PhotoDetailView: View {
                         ProgressView()
                     }
             }
-        }
-    }
-    
-    // MARK: - Type Section
-    
-    private var typeSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Type")
-                .font(.headline)
-            
-            Button {
-                showingTypeSheet = true
-            } label: {
-                HStack {
-                    Image(systemName: currentAssetType.icon)
-                        .foregroundStyle(typeColor(currentAssetType))
-                    
-                    Text(currentAssetType.displayName)
-                        .foregroundStyle(.primary)
-                    
-                    Spacer()
-                    
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding()
-                .background(Color(.secondarySystemGroupedBackground))
-                .clipShape(.rect(cornerRadius: 12))
-            }
-            .buttonStyle(.plain)
         }
     }
     
@@ -367,22 +324,6 @@ struct PhotoDetailView: View {
         }
     }
     
-    private func saveType() {
-        guard var mutableAsset = try? appState.database.fetchAsset(byLocalIdentifier: asset.localIdentifier) else {
-            return
-        }
-        
-        mutableAsset.assetType = currentAssetType
-        
-        Task {
-            do {
-                try appState.database.saveAsset(&mutableAsset)
-            } catch {
-                print("Error saving type: \(error)")
-            }
-        }
-    }
-    
     private func debounceSaveDescription() {
         descriptionSaveTask?.cancel()
         descriptionSaveTask = Task {
@@ -436,16 +377,6 @@ struct PhotoDetailView: View {
     }
     
     // MARK: - Helpers
-    
-    private func typeColor(_ type: AssetType) -> Color {
-        switch type {
-        case .general: return .blue
-        case .screenshot: return .purple
-        case .note: return .orange
-        case .receipt: return .green
-        case .document: return .gray
-        }
-    }
     
     private func formatDate(_ date: Date?) -> String {
         guard let date else { return "Unknown" }

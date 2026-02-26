@@ -12,7 +12,6 @@ import SwiftUI
 struct CaptureTagSheet: View {
     @Bindable var appState: AppState
     @Binding var selectedTags: [Tag]
-    @Binding var selectedType: AssetType
     @Binding var descriptionText: String
     let onSave: () -> Void
     let onCancel: () -> Void
@@ -47,17 +46,6 @@ struct CaptureTagSheet: View {
                         .onSubmit {
                             isDescriptionFocused = false
                         }
-                }
-                
-                // Type selection
-                Section("Type") {
-                    Picker("Type", selection: $selectedType) {
-                        ForEach(AssetType.allCases) { type in
-                            Label(type.displayName, systemImage: type.icon)
-                                .tag(type)
-                        }
-                    }
-                    .pickerStyle(.menu)
                 }
                 
                 // Pinned tags
