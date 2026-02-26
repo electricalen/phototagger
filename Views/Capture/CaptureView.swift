@@ -17,7 +17,6 @@ struct CaptureView: View {
     @State private var selectedType: AssetType = .general
     @State private var descriptionText = ""
     @State private var isSaving = false
-    @State private var showingSavedAlert = false
     
     var body: some View {
         NavigationStack {
@@ -53,11 +52,7 @@ struct CaptureView: View {
                     }
                 )
             }
-            .alert("Saved!", isPresented: $showingSavedAlert) {
-                Button("OK") {}
-            } message: {
-                Text("Photo saved with \(selectedTags.count) tags")
-            }
+
         }
     }
     
@@ -192,6 +187,11 @@ struct CaptureView: View {
     private func savePhoto() {
         guard let image = capturedImage else { return }
         
+        // Capture values before async work to ensure we have current state
+        let tagsToAssign = selectedTags
+        let typeToAssign = selectedType
+        let descriptionToSave = descriptionText
+        
         isSaving = true
         
         Task {
@@ -210,21 +210,48 @@ struct CaptureView: View {
                     mediaType: 1,
                     pixelWidth: Int(image.size.width),
                     pixelHeight: Int(image.size.height),
-                    assetType: selectedType,
-                    description: descriptionText.isEmpty ? nil : descriptionText
+                    assetType: typeToAssign,
+                    description: descriptionToSave.isEmpty ? nil : descriptionToSave
                 )
                 
-                try appState.database.saveAsset(&indexedAsset)
+                // Check if asset already exists in database (from indexer)
+                if let existingAsset = try appState.database.fetchAsset(byLocalIdentifier: localIdentifier) {
+                    print("[CaptureView] Asset already exists in DB with id=\(existingAsset.id ?? -1), updating...")
+                    // Update the existing asset with our metadata
+                    var updatedAsset = existingAsset
+                    updatedAsset.assetType = typeToAssign
+                    updatedAsset.description = descriptionToSave.isEmpty ? nil : descriptionToSave
+                    try appState.database.saveAsset(&updatedAsset)
+                    indexedAsset = updatedAsset
+                } else {
+                    print("[CaptureView] Asset not in DB yet, inserting new...")
+                    try appState.database.saveAsset(&indexedAsset)
+                }
                 
-                if let assetId = indexedAsset.id {
-                    let tagIds = selectedTags.compactMap { $0.id }
+                // Fetch the asset to get the actual database ID
+                guard let savedAsset = try appState.database.fetchAsset(byLocalIdentifier: localIdentifier),
+                      let assetId = savedAsset.id else {
+                    print("[CaptureView] ERROR: Could not fetch saved asset from database")
+                    isSaving = false
+                    return
+                }
+                
+                print("[CaptureView] Asset saved with id=\(assetId)")
+                
+                // Assign tags
+                let tagIds = tagsToAssign.compactMap { $0.id }
+                if !tagIds.isEmpty {
                     try appState.database.assignTags(tagIds, toAsset: assetId)
+                    print("[CaptureView] Assigned \(tagIds.count) tags to asset \(assetId)")
+                    // Record tag usage for analytics
+                    try appState.database.recordTagUsage(tagIds: tagIds)
+                } else {
+                    print("[CaptureView] No tags to assign")
                 }
                 
                 await appState.refreshStatistics()
                 
                 isSaving = false
-                showingSavedAlert = true
                 
                 // Reset state
                 capturedImage = nil

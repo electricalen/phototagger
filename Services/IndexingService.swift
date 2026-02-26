@@ -100,10 +100,22 @@ final class IndexingService {
         let total = fetchResult.count
         var processed = 0
         
+        // Get existing identifiers to avoid inserting duplicates
+        // (fetchAssets(after:) returns both new AND modified assets)
+        let existingAssets = try database.fetchAllAssets()
+        let existingIdentifiers = Set(existingAssets.map { $0.localIdentifier })
+        
         var batch: [IndexedAsset] = []
         
         fetchResult.enumerateObjects { [weak self] asset, _, _ in
             guard let self = self else { return }
+            
+            // Skip assets that already exist in the database
+            // (they would have been updated by syncModifiedPhotos)
+            if existingIdentifiers.contains(asset.localIdentifier) {
+                processed += 1
+                return
+            }
             
             let indexedAsset = self.photoLibrary.createIndexedAsset(from: asset)
             batch.append(indexedAsset)
@@ -173,6 +185,12 @@ final class IndexingService {
             }
             
             if wasModified || favoriteChanged {
+                // Check if the image content actually changed by comparing dimensions
+                // iOS Photos updates modificationDate for metadata-only changes (albums, iCloud sync, etc.)
+                // We only want to clear hashes if the actual image content changed
+                let contentChanged = indexedAsset.pixelWidth != phAsset.pixelWidth ||
+                                     indexedAsset.pixelHeight != phAsset.pixelHeight
+                
                 // Update the indexed asset with current metadata
                 indexedAsset.modificationDate = phAsset.modificationDate
                 indexedAsset.pixelWidth = phAsset.pixelWidth
@@ -181,8 +199,9 @@ final class IndexingService {
                 indexedAsset.mediaSubtypes = Int(phAsset.mediaSubtypes.rawValue)
                 indexedAsset.isFavorite = phAsset.isFavorite
                 
-                // Clear hashes only if content was modified (not just favorite status)
-                if wasModified {
+                // Clear hashes only if image content actually changed (dimensions changed)
+                if contentChanged {
+                    print("[IndexingService] Content changed for asset \(indexedAsset.localIdentifier) - clearing hashes")
                     indexedAsset.perceptualHash = nil
                     indexedAsset.featurePrintData = nil
                     indexedAsset.pHashDCT = nil

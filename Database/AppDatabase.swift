@@ -452,6 +452,22 @@ extension AppDatabase {
         }
     }
     
+    /// Counts assets that have hashes for the specified algorithm
+    /// Used to determine if the duplicate cache is still valid
+    func countAssetsWithHashes(algorithm: String) throws -> Int {
+        try dbWriter.read { db in
+            if algorithm == "pHash" {
+                return try IndexedAsset
+                    .filter(IndexedAsset.Columns.pHashDCT != nil)
+                    .fetchCount(db)
+            } else {
+                return try IndexedAsset
+                    .filter(IndexedAsset.Columns.featurePrintData != nil)
+                    .fetchCount(db)
+            }
+        }
+    }
+    
     /// Clears all feature print data to force regeneration
     func clearAllFeaturePrints() throws {
         try dbWriter.write { db in

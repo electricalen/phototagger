@@ -41,6 +41,7 @@ final class AppState {
     var duplicateSimilarityThreshold: Double {
         didSet {
             UserDefaults.standard.set(duplicateSimilarityThreshold, forKey: "duplicateSimilarityThreshold")
+            invalidateDuplicateCache()
         }
     }
     
@@ -48,6 +49,7 @@ final class AppState {
     var duplicateHashAlgorithm: HashAlgorithm {
         didSet {
             UserDefaults.standard.set(duplicateHashAlgorithm.rawValue, forKey: "duplicateHashAlgorithm")
+            invalidateDuplicateCache()
         }
     }
 
@@ -55,6 +57,7 @@ final class AppState {
     var duplicateTimeWindowSeconds: Int {
         didSet {
             UserDefaults.standard.set(duplicateTimeWindowSeconds, forKey: "duplicateTimeWindowSeconds")
+            invalidateDuplicateCache()
         }
     }
 
@@ -62,7 +65,65 @@ final class AppState {
     var duplicateTimeWindowEnabled: Bool {
         didSet {
             UserDefaults.standard.set(duplicateTimeWindowEnabled, forKey: "duplicateTimeWindowEnabled")
+            invalidateDuplicateCache()
         }
+    }
+    
+    // MARK: - Duplicate Detection Cache
+    
+    /// Cached duplicate groups from the last scan
+    private(set) var cachedDuplicateGroups: [[IndexedAsset]]?
+    
+    /// Hash of settings used when cache was generated
+    private var duplicateCacheSettingsHash: Int?
+    
+    /// Count of assets with hashes when cache was generated
+    private var duplicateCacheAssetHashCount: Int?
+    
+    /// Invalidates the duplicate detection cache
+    func invalidateDuplicateCache() {
+        cachedDuplicateGroups = nil
+        duplicateCacheSettingsHash = nil
+        duplicateCacheAssetHashCount = nil
+    }
+    
+    /// Returns whether the duplicate cache is valid
+    func isDuplicateCacheValid() -> Bool {
+        guard cachedDuplicateGroups != nil,
+              let cachedSettingsHash = duplicateCacheSettingsHash,
+              let cachedAssetCount = duplicateCacheAssetHashCount else {
+            return false
+        }
+        
+        // Check if settings have changed
+        let currentSettingsHash = computeDuplicateSettingsHash()
+        guard cachedSettingsHash == currentSettingsHash else {
+            return false
+        }
+        
+        // Check if asset hash count has changed (new hashes generated or photos deleted)
+        let currentAssetCount = (try? database.countAssetsWithHashes(algorithm: duplicateHashAlgorithm.rawValue)) ?? 0
+        guard cachedAssetCount == currentAssetCount else {
+            return false
+        }
+        
+        return true
+    }
+    
+    /// Updates the duplicate cache with new results
+    func updateDuplicateCache(groups: [[IndexedAsset]]) {
+        cachedDuplicateGroups = groups
+        duplicateCacheSettingsHash = computeDuplicateSettingsHash()
+        duplicateCacheAssetHashCount = (try? database.countAssetsWithHashes(algorithm: duplicateHashAlgorithm.rawValue)) ?? 0
+    }
+    
+    private func computeDuplicateSettingsHash() -> Int {
+        var hasher = Hasher()
+        hasher.combine(duplicateSimilarityThreshold)
+        hasher.combine(duplicateHashAlgorithm.rawValue)
+        hasher.combine(duplicateTimeWindowSeconds)
+        hasher.combine(duplicateTimeWindowEnabled)
+        return hasher.finalize()
     }
     
     /// Hash algorithm options for duplicate detection

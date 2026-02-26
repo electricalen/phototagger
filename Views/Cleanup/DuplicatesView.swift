@@ -105,9 +105,9 @@ struct DuplicatesView: View {
                     }
                 }
             }
-            .opacity(isLoading || scanTask != nil ? 0 : 1)
+            .opacity(isLoading ? 0 : 1)
             
-            if isLoading || scanTask != nil {
+            if isLoading {
                 Color.black.opacity(0.2)
                     .ignoresSafeArea()
                 DuplicateScanProgressView(
@@ -127,7 +127,7 @@ struct DuplicatesView: View {
                     ProgressView()
                 } else {
                     Button("Rescan") {
-                        startScan()
+                        startScan(forceRescan: true)
                     }
                 }
             }
@@ -209,44 +209,62 @@ struct DuplicatesView: View {
         Task {
             try? await appState.photoLibrary.deleteAssets(assets)
             await appState.syncDeletions()
+            appState.invalidateDuplicateCache()
             checkedAssetIds.removeAll()
-            startScan()
+            startScan(forceRescan: true)
         }
     }
     
     @MainActor
-    private func scan() async {
+    private func scan(forceRescan: Bool = false) async {
         guard !isScanning else { return }
         isScanning = true
         defer { isScanning = false }
         let startTime = ContinuousClock.now
         let minimumLoadingDisplay = Duration.milliseconds(350)
-        isLoading = true
-        defer {
-            isLoading = false
-            scanProgressDetail = "Preparing scan..."
-            scanTask = nil
+        
+        // Check how many assets need hashes before showing progress
+        let assetsNeedingHashes = try? appState.database.fetchAssetsWithoutAnyHash(limit: 1)
+        let needsHashGeneration = (assetsNeedingHashes?.count ?? 0) > 0
+        
+        // If cache is valid, no new hashes needed, and not forcing rescan, use cached results
+        if !forceRescan && !needsHashGeneration && appState.isDuplicateCacheValid() {
+            if let cached = appState.cachedDuplicateGroups {
+                print("[DuplicatesView] Using cached results")
+                duplicateGroups = cached
+                checkedAssetIds = []
+                scanTask = nil
+                return
+            }
         }
-        scanProgressDetail = "Preparing scan..."
+        
+        isLoading = true
+        scanProgressDetail = "Checking for new photos..."
         await Task.yield()
         
-        // Generate feature prints for any new assets
-        isGeneratingHashes = true
-        defer { isGeneratingHashes = false }
-        await Task.yield()
-        do {
-            scanProgressDetail = "Generating hashes..."
-            try await appState.indexingService.generateHashes(limit: 500) { processed, total in
-                if total > 0 {
-                    scanProgressDetail = "Generating hashes \(processed) of \(total)"
-                } else {
-                    scanProgressDetail = "No new hashes needed"
+        // Only generate hashes if there are new photos without hashes
+        if needsHashGeneration {
+            // Invalidate cache since we're generating new hashes
+            appState.invalidateDuplicateCache()
+            isGeneratingHashes = true
+            await Task.yield()
+            do {
+                scanProgressDetail = "Generating hashes..."
+                try await appState.indexingService.generateHashes(limit: 500) { processed, total in
+                    if total > 0 {
+                        self.scanProgressDetail = "Generating hashes \(processed) of \(total)"
+                    }
                 }
+                try Task.checkCancellation()
+            } catch is CancellationError {
+                isGeneratingHashes = false
+                isLoading = false
+                scanTask = nil
+                return
+            } catch {
+                print("[DuplicatesView] Hash generation error: \(error)")
             }
-            try Task.checkCancellation()
-        } catch is CancellationError {
-            return
-        } catch {
+            isGeneratingHashes = false
         }
         
         // Find duplicates using the selected algorithm
@@ -255,6 +273,7 @@ struct DuplicatesView: View {
             let algorithm = appState.duplicateHashAlgorithm.rawValue
             let timeWindowSeconds = appState.duplicateTimeWindowEnabled ? appState.duplicateTimeWindowSeconds : nil
             scanProgressDetail = "Comparing photos..."
+            print("[DuplicatesView] Starting comparison with threshold=\(threshold), algorithm=\(algorithm)")
             try Task.checkCancellation()
             let newGroups = try await appState.database.fetchPotentialDuplicatesAsync(
                 similarityThreshold: threshold,
@@ -262,16 +281,21 @@ struct DuplicatesView: View {
                 timeWindowSeconds: timeWindowSeconds,
                 onProgress: { processed, total in
                     if total > 0 {
-                        scanProgressDetail = "Comparing photos \(processed) of \(total)"
+                        self.scanProgressDetail = "Comparing photos \(processed) of \(total)"
                     } else {
-                        scanProgressDetail = "No eligible photos to compare"
+                        self.scanProgressDetail = "No eligible photos to compare"
                     }
                 }
             )
             try Task.checkCancellation()
+            print("[DuplicatesView] Comparison complete, found \(newGroups.count) groups")
             duplicateGroups = newGroups
+            appState.updateDuplicateCache(groups: newGroups)
             checkedAssetIds = []
+        } catch is CancellationError {
+            print("[DuplicatesView] Comparison cancelled")
         } catch {
+            print("[DuplicatesView] Comparison error: \(error)")
         }
         
         let elapsed = ContinuousClock.now - startTime
@@ -279,14 +303,17 @@ struct DuplicatesView: View {
             let remaining = minimumLoadingDisplay - elapsed
             try? await Task.sleep(for: remaining)
         }
+        
+        isLoading = false
+        scanProgressDetail = "Preparing scan..."
+        scanTask = nil
     }
 
-    private func startScan() {
+    private func startScan(forceRescan: Bool = false) {
         scanTask?.cancel()
         scanProgressDetail = "Starting scan..."
-        isLoading = true
         scanTask = Task {
-            await scan()
+            await scan(forceRescan: forceRescan)
         }
     }
 
