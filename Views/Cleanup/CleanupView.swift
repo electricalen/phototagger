@@ -12,6 +12,7 @@ struct CleanupView: View {
     @Bindable var appState: AppState
     let onOpenSettings: () -> Void
     @State private var selectedModule: CleanupModule = .duplicates
+    @State private var permissionIssue: PhotoPermissionIssue?
     
     var body: some View {
         NavigationStack {
@@ -40,6 +41,16 @@ struct CleanupView: View {
             .navigationDestination(for: CleanupModule.self) { module in
                 moduleDetailView(for: module)
             }
+            .task {
+                checkPermissions()
+            }
+            .photoPermissionAlert(issue: $permissionIssue)
+        }
+    }
+    
+    private func checkPermissions() {
+        if let issue = appState.checkPhotoPermission() {
+            permissionIssue = issue
         }
     }
     

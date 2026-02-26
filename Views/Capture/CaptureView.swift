@@ -17,6 +17,7 @@ struct CaptureView: View {
     @State private var selectedType: AssetType = .general
     @State private var descriptionText = ""
     @State private var isSaving = false
+    @State private var permissionIssue: PhotoPermissionIssue?
     
     var body: some View {
         NavigationStack {
@@ -37,6 +38,10 @@ struct CaptureView: View {
             }
             
             .navigationBarTitleDisplayMode(.inline)
+            .task {
+                checkPermissions()
+            }
+            .photoPermissionAlert(issue: $permissionIssue)
             .sheet(isPresented: $showingTagSheet) {
                 CaptureTagSheet(
                     appState: appState,
@@ -168,6 +173,12 @@ struct CaptureView: View {
     }
     
     // MARK: - Actions
+    
+    private func checkPermissions() {
+        if let issue = appState.checkPhotoPermission() {
+            permissionIssue = issue
+        }
+    }
     
     private func toggleTag(_ tag: Tag) {
         if let index = selectedTags.firstIndex(where: { $0.id == tag.id }) {

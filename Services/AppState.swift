@@ -168,6 +168,29 @@ final class AppState {
         authorizationStatus == .authorized || authorizationStatus == .limited
     }
     
+    /// Returns the current permission issue if photo access is not available, nil otherwise
+    var photoPermissionIssue: PhotoPermissionIssue? {
+        switch authorizationStatus {
+        case .authorized, .limited:
+            return nil
+        case .denied:
+            return .denied
+        case .restricted:
+            return .restricted
+        case .notDetermined:
+            return .noAccess
+        @unknown default:
+            return .noAccess
+        }
+    }
+    
+    /// Checks if we need to show a permission alert and returns the issue if so
+    /// This refreshes the authorization status before checking
+    func checkPhotoPermission() -> PhotoPermissionIssue? {
+        authorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        return photoPermissionIssue
+    }
+    
     // MARK: - Indexing State
     
     var isIndexing = false

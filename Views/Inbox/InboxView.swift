@@ -25,6 +25,7 @@ struct InboxView: View {
     @State private var showingTagSheet = false
     @State private var showTaggedPhotos = false
     @State private var navigationPath: [InboxRoute] = []
+    @State private var permissionIssue: PhotoPermissionIssue?
     
     private let columns = [
         GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 2)
@@ -80,10 +81,21 @@ struct InboxView: View {
                 }
             }
             .task {
-                await loadAssets()
+                checkPermissionsAndLoad()
             }
             .refreshable {
                 await refresh()
+            }
+            .photoPermissionAlert(issue: $permissionIssue)
+        }
+    }
+    
+    private func checkPermissionsAndLoad() {
+        if let issue = appState.checkPhotoPermission() {
+            permissionIssue = issue
+        } else {
+            Task {
+                await loadAssets()
             }
         }
     }

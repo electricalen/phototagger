@@ -17,6 +17,7 @@ struct LibraryView: View {
     @State private var showingFilters = false
     @State private var selectedAsset: IndexedAsset?
     @State private var showingTagSheet = false
+    @State private var permissionIssue: PhotoPermissionIssue?
     
     private let columns = [
         GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 2)
@@ -59,10 +60,21 @@ struct LibraryView: View {
                 })
             }
             .task {
-                await loadAssets()
+                checkPermissionsAndLoad()
             }
             .refreshable {
                 await refresh()
+            }
+            .photoPermissionAlert(issue: $permissionIssue)
+        }
+    }
+    
+    private func checkPermissionsAndLoad() {
+        if let issue = appState.checkPhotoPermission() {
+            permissionIssue = issue
+        } else {
+            Task {
+                await loadAssets()
             }
         }
     }

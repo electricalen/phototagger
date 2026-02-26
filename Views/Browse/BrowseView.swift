@@ -25,6 +25,7 @@ struct BrowseView: View {
     @State private var isSearching = false  // True while user is actively typing
     @State private var searchCommitted = false  // True after user commits search (e.g., presses return or stops typing)
     @State private var showingDeleteConfirmation = false
+    @State private var permissionIssue: PhotoPermissionIssue?
     
     var body: some View {
         NavigationStack {
@@ -134,6 +135,17 @@ struct BrowseView: View {
                 Text("Are you sure you want to delete \(appState.selectedAssetIds.count) photo\(appState.selectedAssetIds.count == 1 ? "" : "s")? This will move them to Recently Deleted in Photos.")
             }
             .task {
+                checkPermissionsAndLoad()
+            }
+            .photoPermissionAlert(issue: $permissionIssue)
+        }
+    }
+    
+    private func checkPermissionsAndLoad() {
+        if let issue = appState.checkPhotoPermission() {
+            permissionIssue = issue
+        } else {
+            Task {
                 await appState.refreshTags()
             }
         }
