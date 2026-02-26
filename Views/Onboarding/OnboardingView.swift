@@ -19,27 +19,18 @@ struct OnboardingView: View {
             TabView(selection: $currentPage) {
                 WelcomePage()
                     .tag(0)
-                
-                AccessModePage(
-                    selectedMode: Binding(
-                        get: { appState.accessMode },
-                        set: { appState.accessMode = $0 }
-                    ),
-                    onContinue: { currentPage = 2 }
-                )
-                .tag(1)
-                
+
                 PermissionPage(
                     authStatus: appState.authorizationStatus,
                     isRequesting: isRequestingPermission,
                     onRequestAccess: requestAccess,
                     onComplete: completeOnboarding
                 )
-                .tag(2)
+                .tag(1)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.easeInOut, value: currentPage)
-            
+
             // Page indicator and navigation
             HStack {
                 if currentPage > 0 {
@@ -48,14 +39,14 @@ struct OnboardingView: View {
                     }
                     .foregroundStyle(.secondary)
                 }
-                
+
                 Spacer()
-                
-                PageIndicator(currentPage: currentPage, totalPages: 3)
-                
+
+                PageIndicator(currentPage: currentPage, totalPages: 2)
+
                 Spacer()
-                
-                if currentPage < 2 {
+
+                if currentPage < 1 {
                     Button("Next") {
                         withAnimation { currentPage += 1 }
                     }
@@ -162,117 +153,6 @@ private struct FeatureRow: View {
                     .foregroundStyle(.secondary)
             }
         }
-    }
-}
-
-// MARK: - Access Mode Page
-
-private struct AccessModePage: View {
-    @Binding var selectedMode: AppState.AccessMode
-    let onContinue: () -> Void
-    
-    var body: some View {
-        VStack(spacing: 32) {
-            Spacer()
-            
-            VStack(spacing: 16) {
-                Text("Choose Access Mode")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                
-                Text("How would you like Phototagger to access your photos?")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            
-            Spacer()
-            
-            VStack(spacing: 16) {
-                AccessModeCard(
-                    mode: .full,
-                    isSelected: selectedMode == .full,
-                    icon: "photo.on.rectangle.angled",
-                    title: "Full Library Mode",
-                    subtitle: "Recommended",
-                    description: "Access all photos for the best experience. Enables full search, cleanup tools, and automatic organization."
-                ) {
-                    selectedMode = .full
-                }
-                
-                AccessModeCard(
-                    mode: .selective,
-                    isSelected: selectedMode == .selective,
-                    icon: "hand.tap",
-                    title: "Selective Mode",
-                    subtitle: "Privacy-focused",
-                    description: "Choose specific photos to share with the app. You can add more photos anytime."
-                ) {
-                    selectedMode = .selective
-                }
-            }
-            .padding(.horizontal)
-            
-            Spacer()
-        }
-        .padding()
-    }
-}
-
-private struct AccessModeCard: View {
-    let mode: AppState.AccessMode
-    let isSelected: Bool
-    let icon: String
-    let title: String
-    let subtitle: String
-    let description: String
-    let action: () -> Void
-    
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 16) {
-                Image(systemName: icon)
-                    .font(.title)
-                    .foregroundStyle(isSelected ? .white : .blue)
-                    .frame(width: 50, height: 50)
-                    .background(isSelected ? Color.blue : Color.blue.opacity(0.1))
-                    .clipShape(.rect(cornerRadius: 12))
-                
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(title)
-                            .font(.headline)
-                        
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2)
-                            .background(Color(.tertiarySystemFill))
-                            .clipShape(.capsule)
-                    }
-                    
-                    Text(description)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
-                }
-                
-                Spacer()
-                
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(isSelected ? .blue : .secondary)
-            }
-            .padding()
-            .background(Color(.secondarySystemGroupedBackground))
-            .clipShape(.rect(cornerRadius: 16))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 2)
-            )
-        }
-        .buttonStyle(.plain)
     }
 }
 

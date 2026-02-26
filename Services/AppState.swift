@@ -30,12 +30,6 @@ final class AppState {
         }
     }
     
-    /// The access mode selected during onboarding
-    var accessMode: AccessMode {
-        didSet {
-            UserDefaults.standard.set(accessMode.rawValue, forKey: "accessMode")
-        }
-    }
 
     /// Similarity threshold for duplicate detection (lower = stricter).
     var duplicateSimilarityThreshold: Double {
@@ -155,11 +149,6 @@ final class AppState {
         }
     }
     
-    enum AccessMode: String, Sendable {
-        case full = "full"
-        case selective = "selective"
-    }
-    
     // MARK: - Photo Library State
     
     var authorizationStatus: PHAuthorizationStatus = .notDetermined
@@ -235,7 +224,6 @@ final class AppState {
     
     init() throws {
         let storedHasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
-        let storedAccessMode = UserDefaults.standard.string(forKey: "accessMode") ?? "full"
         let storedLastIndexDate = UserDefaults.standard.object(forKey: "lastIndexDate") as? Date
         let storedSimilarityThreshold = UserDefaults.standard.object(forKey: "duplicateSimilarityThreshold") as? Double
         let storedHashAlgorithm = UserDefaults.standard.string(forKey: "duplicateHashAlgorithm")
@@ -243,7 +231,6 @@ final class AppState {
         let storedTimeWindowEnabled = UserDefaults.standard.object(forKey: "duplicateTimeWindowEnabled") as? Bool
         
         self.hasCompletedOnboarding = storedHasCompletedOnboarding
-        self.accessMode = AccessMode(rawValue: storedAccessMode) ?? .full
         self.lastIndexDate = storedLastIndexDate
         self.duplicateSimilarityThreshold = storedSimilarityThreshold ?? 3
         self.duplicateHashAlgorithm = HashAlgorithm(rawValue: storedHashAlgorithm ?? "") ?? .visionPrint
@@ -408,12 +395,9 @@ final class AppState {
                 print("[AppState] Updated \(updated) modified photos in index")
             }
             
-            // 3. Add any new photos
-            if let lastDate = lastIndexDate {
-                try await indexingService.performIncrementalIndex(since: lastDate)
-            } else {
-                try await indexingService.performFullIndex()
-            }
+            // 3. Add any new photos (always full index to catch photos that became
+            // accessible after an authorization upgrade from limited to full)
+            try await indexingService.performFullIndex()
             
             lastIndexDate = Date()
             await refreshStatistics()
