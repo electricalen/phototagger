@@ -21,6 +21,8 @@ struct PhotoDetailView: View {
     @State private var currentAssetType: AssetType
     @State private var descriptionText: String = ""
     @State private var descriptionSaveTask: Task<Void, Never>?
+    @State private var showingDeleteConfirmation = false
+    @State private var showingShareSheet = false
     @FocusState private var isDescriptionFocused: Bool
     
     init(asset: IndexedAsset, appState: AppState) {
@@ -92,6 +94,19 @@ struct PhotoDetailView: View {
                     selectedType: $currentAssetType,
                     onSave: saveType
                 )
+            }
+            .sheet(isPresented: $showingShareSheet) {
+                if let image {
+                    ShareSheet(items: [image])
+                }
+            }
+            .alert("Delete Photo", isPresented: $showingDeleteConfirmation) {
+                Button("Cancel", role: .cancel) { }
+                Button("Delete", role: .destructive) {
+                    performDelete()
+                }
+            } message: {
+                Text("This will delete the photo from your photo library. This action cannot be undone.")
             }
             .task {
                 await loadImage()
@@ -392,11 +407,32 @@ struct PhotoDetailView: View {
     }
     
     private func sharePhoto() {
-        // Share implementation would go here
+        guard image != nil else { return }
+        showingShareSheet = true
     }
     
     private func deletePhoto() {
-        // Delete implementation would go here
+        showingDeleteConfirmation = true
+    }
+    
+    private func performDelete() {
+        guard let phAsset = appState.photoLibrary.fetchAsset(identifier: asset.localIdentifier) else {
+            return
+        }
+        
+        Task {
+            do {
+                try await PHPhotoLibrary.shared().performChanges {
+                    PHAssetChangeRequest.deleteAssets([phAsset] as NSFastEnumeration)
+                }
+                // If deletion was successful, dismiss the view
+                await MainActor.run {
+                    dismiss()
+                }
+            } catch {
+                print("Error deleting photo: \(error)")
+            }
+        }
     }
     
     // MARK: - Helpers
@@ -491,6 +527,18 @@ private struct AddTagButton: View {
                 onTap()
             }
     }
+}
+
+// MARK: - Share Sheet
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 #Preview {
