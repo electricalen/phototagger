@@ -91,9 +91,11 @@ private struct WelcomePage: View {
                 .symbolEffect(.pulse)
             
             VStack(spacing: 16) {
-                Text("Welcome to Phototagger")
+                Text("Welcome to PhotoCrate")
                     .font(.largeTitle)
                     .fontWeight(.bold)
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
                 
                 Text("Organize your photos with powerful tags, find anything instantly, and clean up your library.")
                     .font(.title3)
@@ -105,21 +107,28 @@ private struct WelcomePage: View {
             Spacer()
             
             // Features list
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 18) {
                 FeatureRow(
                     icon: "tag.fill",
                     color: .blue,
                     title: "Custom Tags",
                     description: "Create unlimited tags to organize photos your way"
                 )
-                
+
+                FeatureRow(
+                    icon: "camera.fill",
+                    color: .orange,
+                    title: "Quick Capture",
+                    description: "Snap photos with tags and descriptions applied instantly"
+                )
+
                 FeatureRow(
                     icon: "magnifyingglass",
                     color: .green,
                     title: "Instant Search",
                     description: "Find photos by tags, types, and dates"
                 )
-                
+
                 FeatureRow(
                     icon: "sparkles",
                     color: .purple,
@@ -127,7 +136,7 @@ private struct WelcomePage: View {
                     description: "Find duplicates, large videos, and old screenshots"
                 )
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
             
             Spacer()
         }
@@ -155,6 +164,7 @@ private struct FeatureRow: View {
                 Text(description)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
