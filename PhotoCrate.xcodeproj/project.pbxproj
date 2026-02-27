@@ -615,7 +615,7 @@
 				DEVELOPMENT_TEAM = 6T7LQA6CCA;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = PhotoCrate;
+				INFOPLIST_KEY_CFBundleDisplayName = PhotoShelf;
 				INFOPLIST_KEY_NSCameraUsageDescription = "PhotoCrate uses the camera to capture photos that you can immediately tag.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PhotoCrate needs access to your photos to help you organize and tag them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -651,7 +651,7 @@
 				DEVELOPMENT_TEAM = 6T7LQA6CCA;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = PhotoCrate;
+				INFOPLIST_KEY_CFBundleDisplayName = PhotoShelf;
 				INFOPLIST_KEY_NSCameraUsageDescription = "PhotoCrate uses the camera to capture photos that you can immediately tag.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PhotoCrate needs access to your photos to help you organize and tag them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
