@@ -19,14 +19,20 @@ struct CaptureTagSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isDescriptionFocused: Bool
     @State private var searchText = ""
-    
+    @State private var showingCreateTag = false
+
     private var filteredTags: [Tag] {
         if searchText.isEmpty {
             return appState.tags
         }
         return appState.tags.filter { $0.name.localizedStandardContains(searchText) }
     }
-    
+
+    private var searchMatchesExactTag: Bool {
+        let sanitized = sanitizedTagName(searchText).lowercased()
+        return appState.tags.contains { $0.name.lowercased() == sanitized }
+    }
+
     private func toggleTag(_ tag: Tag) {
         if let index = selectedTags.firstIndex(where: { $0.id == tag.id }) {
             selectedTags.remove(at: index)
@@ -65,6 +71,48 @@ struct CaptureTagSheet: View {
                     }
                 }
                 
+                // Add tag
+                if searchText.isEmpty {
+                    Button {
+                        showingCreateTag = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "plus.circle.fill")
+                                .foregroundStyle(.blue)
+                            Text("Add Tag")
+                                .foregroundStyle(.blue)
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                // Quick create when search doesn't match an existing tag
+                if !sanitizedTagName(searchText).isEmpty && !searchMatchesExactTag {
+                    Section {
+                        Button {
+                            createTagFromSearch()
+                        } label: {
+                            HStack {
+                                Image(systemName: "plus.circle.fill")
+                                    .foregroundStyle(.blue)
+                                Text("Create \"\(sanitizedTagName(searchText))\"")
+                                    .foregroundStyle(.blue)
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if searchText.contains(where: { $0.isWhitespace }) {
+                            Text("Spaces are removed from tag names.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
                 // All tags
                 Section("All Tags") {
                     ForEach(filteredTags) { tag in
@@ -91,7 +139,7 @@ struct CaptureTagSheet: View {
                     }
                 }
             }
-            .searchable(text: $searchText, prompt: "Search tags")
+            .searchable(text: $searchText, prompt: "Search or create tags")
             .navigationTitle("Tag Photo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -101,7 +149,7 @@ struct CaptureTagSheet: View {
                         dismiss()
                     }
                 }
-                
+
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         onSave()
@@ -109,7 +157,33 @@ struct CaptureTagSheet: View {
                     }
                 }
             }
+            .sheet(isPresented: $showingCreateTag) {
+                CreateTagSheet(appState: appState, onTagCreated: { newTag in
+                    selectedTags.append(newTag)
+                })
+            }
         }
+    }
+
+    private func createTagFromSearch() {
+        let tagName = sanitizedTagName(searchText)
+        guard !tagName.isEmpty else { return }
+
+        Task {
+            if let newTag = try? await appState.createTag(
+                name: tagName,
+                groupName: nil,
+                colorHex: "#007AFF",
+                isPinned: false
+            ) {
+                selectedTags.append(newTag)
+                searchText = ""
+            }
+        }
+    }
+
+    private func sanitizedTagName(_ name: String) -> String {
+        name.filter { !$0.isWhitespace }
     }
 }
 // MARK: - Capture Tag Chip View
