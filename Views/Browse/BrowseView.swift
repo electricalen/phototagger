@@ -8,6 +8,22 @@
 import SwiftUI
 import Photos
 
+// Free function outside any @MainActor context so the closure passed to
+// performChanges is not implicitly @MainActor-isolated.
+private func deleteAssetsFromPhotoLibrary(
+    identifiers: [String],
+    completion: @escaping @Sendable (Bool, (any Error)?) -> Void
+) {
+    let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: identifiers, options: nil)
+    guard fetchResult.count > 0 else {
+        completion(false, nil)
+        return
+    }
+    PHPhotoLibrary.shared().performChanges({
+        PHAssetChangeRequest.deleteAssets(fetchResult)
+    }, completionHandler: completion)
+}
+
 /// Browse view for searching photos by description and tags
 /// Features instant FTS5-powered search with near-zero latency
 /// Use #tagname to filter by tags, free text searches descriptions
@@ -426,23 +442,11 @@ struct BrowseView: View {
             guard let id = asset.id else { return false }
             return selectedIds.contains(id)
         }
-        
-        // Fetch PHAssets for selected items
+
         let localIdentifiers = selectedAssets.map { $0.localIdentifier }
-        let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: localIdentifiers, options: nil)
-        
-        var phAssets: [PHAsset] = []
-        fetchResult.enumerateObjects { asset, _, _ in
-            phAssets.append(asset)
-        }
-        
-        // Request deletion
-        PHPhotoLibrary.shared().performChanges {
-            PHAssetChangeRequest.deleteAssets(phAssets as NSFastEnumeration)
-        } completionHandler: { success, error in
+        deleteAssetsFromPhotoLibrary(identifiers: localIdentifiers) { success, error in
             Task { @MainActor in
                 if success {
-                    // Remove deleted assets from the local list
                     assets.removeAll { asset in
                         guard let id = asset.id else { return false }
                         return selectedIds.contains(id)

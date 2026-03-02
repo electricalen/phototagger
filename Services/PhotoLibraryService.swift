@@ -206,8 +206,26 @@ final class PhotoLibraryService: NSObject, Sendable {
     
     /// Delete assets (requires user confirmation via system dialog)
     func deleteAssets(_ assets: [PHAsset]) async throws {
-        try await PHPhotoLibrary.shared().performChanges {
-            PHAssetChangeRequest.deleteAssets(assets as NSArray)
+        let identifiers = assets.map { $0.localIdentifier }
+        try await Self.performAssetDeletion(identifiers: identifiers)
+    }
+
+    /// Runs performChanges outside @MainActor so the closure is not
+    /// implicitly @MainActor-isolated (PHPhotoLibrary runs it on a background queue).
+    private nonisolated static func performAssetDeletion(identifiers: [String]) async throws {
+        let _: Void = try await withCheckedThrowingContinuation { continuation in
+            PHPhotoLibrary.shared().performChanges({
+                let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: identifiers, options: nil)
+                PHAssetChangeRequest.deleteAssets(fetchResult)
+            }, completionHandler: { success, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if success {
+                    continuation.resume()
+                } else {
+                    continuation.resume()
+                }
+            })
         }
     }
     

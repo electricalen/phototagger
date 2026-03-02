@@ -66,12 +66,22 @@ Phototagger/
 - Build and run (Cmd+R)
 - On first run, complete the onboarding flow to grant photo library access
 
+### Building from Command Line
+- **Scheme name**: `PhotoCrate` (not Phototagger)
+- **Build command**: `xcodebuild -scheme PhotoCrate -destination 'generic/platform=iOS Simulator' build`
+- To see only errors: append `2>&1 | grep -E "error:|Build (Succeeded|FAILED)"`
+
 ## Quirks and Gotchas
 
 ### Photo Library Access
 - Always check authorization status before accessing photos
 - Handle `.limited` access mode gracefully - user can add more photos anytime
 - Assets can be optimized/stored in iCloud; always allow network access in image requests
+
+### PhotoKit + Swift 6 @MainActor Isolation
+- `PHPhotoLibrary.performChanges` runs its closure on a background queue (`com.apple.PHPhotoLibrary.changes`)
+- In Swift 6, closures created inside `@MainActor`-isolated contexts (SwiftUI View methods, `@MainActor` classes) inherit that isolation. The runtime asserts `@MainActor` when the closure runs on the background queue, causing a crash.
+- **Fix**: Any code calling `performChanges` with `PHAssetChangeRequest` or `PHAssetCreationRequest` must do so from a **non-isolated context** — either a free function at file scope or a `nonisolated static` method. Pass only `Sendable` values (e.g. `[String]` identifiers) across the boundary.
 
 ### GRDB Concurrency
 - Database writes must use `dbWriter.write { }`

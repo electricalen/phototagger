@@ -8,6 +8,22 @@
 import SwiftUI
 import Photos
 
+// Free function outside any @MainActor context so the closure passed to
+// performChanges is not implicitly @MainActor-isolated.
+private func deleteAssetFromPhotoLibrary(
+    identifier: String,
+    completion: @escaping @Sendable (Bool, (any Error)?) -> Void
+) {
+    let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil)
+    guard fetchResult.count > 0 else {
+        completion(false, nil)
+        return
+    }
+    PHPhotoLibrary.shared().performChanges({
+        PHAssetChangeRequest.deleteAssets(fetchResult)
+    }, completionHandler: completion)
+}
+
 /// Full-screen photo detail view with tagging
 struct PhotoDetailView: View {
     let asset: IndexedAsset
@@ -369,24 +385,18 @@ struct PhotoDetailView: View {
     }
 
     private func performDelete() {
-        guard let phAsset = appState.photoLibrary.fetchAsset(identifier: asset.localIdentifier) else {
-            return
-        }
         AnalyticsService.trackPhotosDeleted(context: "detail", count: 1)
         CrashlyticsService.logAction("photo_delete")
 
-        Task {
-            do {
-                try await PHPhotoLibrary.shared().performChanges {
-                    PHAssetChangeRequest.deleteAssets([phAsset] as NSFastEnumeration)
-                }
-                // If deletion was successful, dismiss the view
-                await MainActor.run {
+        let identifier = asset.localIdentifier
+        deleteAssetFromPhotoLibrary(identifier: identifier) { success, error in
+            DispatchQueue.main.async {
+                if success {
                     dismiss()
+                } else if let error {
+                    CrashlyticsService.recordError(error, context: "photo_detail_delete")
+                    print("Error deleting photo: \(error)")
                 }
-            } catch {
-                CrashlyticsService.recordError(error, context: "photo_detail_delete")
-                print("Error deleting photo: \(error)")
             }
         }
     }
