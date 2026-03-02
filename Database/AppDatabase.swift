@@ -606,18 +606,21 @@ extension AppDatabase {
         similarityThreshold: Int,
         algorithm: String = "visionPrint",
         timeWindowSeconds: Int?,
+        onGroupFound: (([IndexedAsset]) -> Void)? = nil,
         onProgress: ((Int, Int) -> Void)? = nil
     ) throws -> [[IndexedAsset]] {
         if algorithm == "pHash" {
             return try fetchPotentialDuplicatesUsingPHashDCT(
                 similarityThreshold: similarityThreshold,
                 timeWindowSeconds: timeWindowSeconds,
+                onGroupFound: onGroupFound,
                 onProgress: onProgress
             )
         } else {
             return try fetchPotentialDuplicatesUsingVisionPrint(
                 similarityThreshold: similarityThreshold,
                 timeWindowSeconds: timeWindowSeconds,
+                onGroupFound: onGroupFound,
                 onProgress: onProgress
             )
         }
@@ -644,11 +647,41 @@ extension AppDatabase {
         }
         .value
     }
+
+    /// Streaming variant that calls onGroupFound as each duplicate group is discovered
+    func fetchPotentialDuplicatesStreamingAsync(
+        similarityThreshold: Int,
+        algorithm: String = "visionPrint",
+        timeWindowSeconds: Int?,
+        onGroupFound: @escaping @MainActor @Sendable ([IndexedAsset]) -> Void,
+        onProgress: (@MainActor @Sendable (Int, Int) -> Void)? = nil
+    ) async throws -> [[IndexedAsset]] {
+        try await Task.detached(priority: .userInitiated) {
+            try self.fetchPotentialDuplicates(
+                similarityThreshold: similarityThreshold,
+                algorithm: algorithm,
+                timeWindowSeconds: timeWindowSeconds,
+                onGroupFound: { group in
+                    Task { @MainActor in
+                        onGroupFound(group)
+                    }
+                },
+                onProgress: { processed, total in
+                    guard let onProgress else { return }
+                    Task { @MainActor in
+                        onProgress(processed, total)
+                    }
+                }
+            )
+        }
+        .value
+    }
     
     /// Fetch duplicates using Vision feature prints with cosine distance
     private func fetchPotentialDuplicatesUsingVisionPrint(
         similarityThreshold: Int,
         timeWindowSeconds: Int?,
+        onGroupFound: (([IndexedAsset]) -> Void)? = nil,
         onProgress: ((Int, Int) -> Void)? = nil
     ) throws -> [[IndexedAsset]] {
         // Map slider value (0-10) to distance thresholds
@@ -710,6 +743,7 @@ extension AppDatabase {
             
             if group.count > 1 {
                 groups.append(group)
+                onGroupFound?(group)
             }
 
             processedCount += 1
@@ -717,14 +751,15 @@ extension AppDatabase {
                 onProgress?(processedCount, totalCount)
             }
         }
-        
+
         return groups
     }
-    
+
     /// Fetch duplicates using DCT-based pHash with Hamming distance
     private func fetchPotentialDuplicatesUsingPHashDCT(
         similarityThreshold: Int,
         timeWindowSeconds: Int?,
+        onGroupFound: (([IndexedAsset]) -> Void)? = nil,
         onProgress: ((Int, Int) -> Void)? = nil
     ) throws -> [[IndexedAsset]] {
         // Map slider value (0-10) to Hamming distance thresholds
@@ -784,6 +819,7 @@ extension AppDatabase {
             
             if group.count > 1 {
                 groups.append(group)
+                onGroupFound?(group)
             }
 
             processedCount += 1
@@ -791,10 +827,10 @@ extension AppDatabase {
                 onProgress?(processedCount, totalCount)
             }
         }
-        
+
         return groups
     }
-    
+
     /// Fetches all assets that have DCT-based pHash data for duplicate detection
     func fetchAssetsWithPHashDCT() throws -> [IndexedAsset] {
         try dbWriter.read { db in

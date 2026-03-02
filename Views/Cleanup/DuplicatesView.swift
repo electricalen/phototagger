@@ -23,14 +23,13 @@ struct DuplicatesView: View {
     @Bindable var appState: AppState
     let onOpenSettings: () -> Void
     @State private var duplicateGroups: [[IndexedAsset]] = []
-    @State private var isLoading = false
     @State private var isScanning = false
-    @State private var isGeneratingHashes = false
     @State private var scanTask: Task<Void, Never>?
-    @State private var scanProgressDetail = "Preparing scan..."
+    @State private var scanProgressDetail = ""
     @State private var checkedAssetIds: Set<Int64> = []
     @State private var showingDeleteConfirmation = false
     @State private var fullScreenSelection: DuplicateFullScreenSelection?
+    @State private var hasCompletedInitialScan = false
     
     /// Returns true if a group has at least one checked item
     private func groupHasCheckedItem(group: [IndexedAsset]) -> Bool {
@@ -57,73 +56,67 @@ struct DuplicatesView: View {
     }
     
     var body: some View {
-        ZStack {
-            VStack(spacing: 0) {
-                if !duplicateGroups.isEmpty {
-                    deleteUncheckedButton
-                        .padding()
-                        .disabled(!canDelete)
-                }
-                
-                SensitivityIndicator(
-                    threshold: appState.duplicateSimilarityThreshold,
-                    algorithm: appState.duplicateHashAlgorithm,
-                    onOpenSettings: onOpenSettings
-                )
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                
-                if duplicateGroups.isEmpty {
-                    ContentUnavailableView(
-                        "No Duplicates Found",
-                        systemImage: "checkmark.circle",
-                        description: Text("Your library appears to be duplicate-free!")
-                    )
-                } else {
-                    List {
-                        ForEach(Array(duplicateGroups.enumerated()), id: \.offset) { index, group in
-                            Section("Group \(index + 1) (\(group.count) similar)") {
-                                let groupHasSelection = groupHasCheckedItem(group: group)
-                                ForEach(group) { asset in
-                                    let isChecked = asset.id.map { checkedAssetIds.contains($0) } ?? false
-                                    DuplicateAssetRow(
-                                        asset: asset,
-                                        photoLibrary: appState.photoLibrary,
-                                        isChecked: isChecked,
-                                        isPendingDelete: groupHasSelection && !isChecked,
-                                        onToggleCheck: {
-                                            toggleCheck(asset)
-                                        },
-                                        onImageTap: {
-                                            fullScreenSelection = DuplicateFullScreenSelection(asset: asset, group: group)
-                                        }
-                                    )
-                                }
-                            }
-                            .listSectionSeparator(.hidden)
-                        }
-                    }
-                }
+        VStack(spacing: 0) {
+            if !duplicateGroups.isEmpty {
+                deleteUncheckedButton
+                    .padding()
+                    .disabled(!canDelete)
             }
-            .opacity(isLoading ? 0 : 1)
-            
-            if isLoading {
-                Color.black.opacity(0.2)
-                    .ignoresSafeArea()
-                DuplicateScanProgressView(
-                    detailText: scanProgressDetail,
-                    onCancel: {
-                        cancelScan()
-                    }
+
+            SensitivityIndicator(
+                threshold: appState.duplicateSimilarityThreshold,
+                algorithm: appState.duplicateHashAlgorithm,
+                onOpenSettings: onOpenSettings
+            )
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+
+            if duplicateGroups.isEmpty && !isScanning && hasCompletedInitialScan {
+                ContentUnavailableView(
+                    "No Duplicates Found",
+                    systemImage: "checkmark.circle",
+                    description: Text("Your library appears to be duplicate-free!")
                 )
-                .transition(.opacity)
+            } else {
+                List {
+                    // Scanning banner as first row so it stays at top and scrolls with content
+                    if isScanning {
+                        Section {
+                            scanningBanner
+                        }
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                    }
+
+                    ForEach(Array(duplicateGroups.enumerated()), id: \.offset) { index, group in
+                        Section("Group \(index + 1) (\(group.count) similar)") {
+                            let groupHasSelection = groupHasCheckedItem(group: group)
+                            ForEach(group) { asset in
+                                let isChecked = asset.id.map { checkedAssetIds.contains($0) } ?? false
+                                DuplicateAssetRow(
+                                    asset: asset,
+                                    photoLibrary: appState.photoLibrary,
+                                    isChecked: isChecked,
+                                    isPendingDelete: groupHasSelection && !isChecked,
+                                    onToggleCheck: {
+                                        toggleCheck(asset)
+                                    },
+                                    onImageTap: {
+                                        fullScreenSelection = DuplicateFullScreenSelection(asset: asset, group: group)
+                                    }
+                                )
+                            }
+                        }
+                        .listSectionSeparator(.hidden)
+                    }
+                }
             }
         }
         .navigationTitle("Duplicates")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if isLoading || isGeneratingHashes {
+                if isScanning {
                     ProgressView()
                 } else {
                     Button("Rescan") {
@@ -156,6 +149,26 @@ struct DuplicatesView: View {
         .task {
             startScan()
         }
+    }
+
+    // MARK: - Scanning Banner
+
+    private var scanningBanner: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+                .controlSize(.small)
+            Text(scanProgressDetail.isEmpty ? "Scanning..." : scanProgressDetail)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer()
+            Button("Cancel") { cancelScan() }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color(.secondarySystemGroupedBackground))
     }
     
     private var deleteUncheckedButton: some View {
@@ -227,143 +240,179 @@ struct DuplicatesView: View {
     }
     
     @MainActor
-    private func scan(forceRescan: Bool = false) async {
+    private func scan(forceRescan: Bool = false) {
         guard !isScanning else { return }
         isScanning = true
-        defer { isScanning = false }
-        let startTime = ContinuousClock.now
-        let minimumLoadingDisplay = Duration.milliseconds(350)
-        
+
         // Check how many assets need hashes before showing progress
         let assetsNeedingHashes = try? appState.database.fetchAssetsWithoutAnyHash(limit: 1)
         let needsHashGeneration = (assetsNeedingHashes?.count ?? 0) > 0
-        
+
         // If cache is valid, no new hashes needed, and not forcing rescan, use cached results
         if !forceRescan && !needsHashGeneration && appState.isDuplicateCacheValid() {
             if let cached = appState.cachedDuplicateGroups {
                 print("[DuplicatesView] Using cached results")
                 duplicateGroups = cached
-                checkedAssetIds = []
-                scanTask = nil
+                isScanning = false
+                hasCompletedInitialScan = true
                 return
             }
         }
-        
-        isLoading = true
-        scanProgressDetail = "Checking for new photos..."
-        await Task.yield()
-        
-        // Only generate hashes if there are new photos without hashes
-        if needsHashGeneration {
-            // Invalidate cache since we're generating new hashes
-            appState.invalidateDuplicateCache()
-            isGeneratingHashes = true
-            await Task.yield()
-            do {
-                scanProgressDetail = "Generating hashes..."
-                try await appState.indexingService.generateHashes(limit: 500) { processed, total in
-                    if total > 0 {
-                        self.scanProgressDetail = "Generating hashes \(processed) of \(total)"
+
+        // Reset groups for a fresh scan
+        duplicateGroups = []
+        checkedAssetIds = []
+        scanProgressDetail = "Preparing..."
+
+        // Capture everything needed for the background task
+        let indexingService = appState.indexingService
+        let database = appState.database
+        let appState = appState
+        let threshold = Int(appState.duplicateSimilarityThreshold)
+        let algorithm = appState.duplicateHashAlgorithm.rawValue
+        let timeWindowSeconds = appState.duplicateTimeWindowEnabled ? appState.duplicateTimeWindowSeconds : nil
+
+        // Run ALL work in the background. scan() returns immediately.
+        scanTask = Task {
+            // Helper: run comparison and append only NEW groups to avoid disrupting the UI.
+            // Uses the first asset ID of each group as a stable key to detect existing groups.
+            func compareAndUpdateGroups() async -> [[IndexedAsset]] {
+                let groups = await Task.detached(priority: .userInitiated) {
+                    (try? database.fetchPotentialDuplicates(
+                        similarityThreshold: threshold,
+                        algorithm: algorithm,
+                        timeWindowSeconds: timeWindowSeconds
+                    )) ?? []
+                }.value
+                await MainActor.run {
+                    // Build a set of keys for groups already displayed
+                    let existingKeys = Set(self.duplicateGroups.compactMap { $0.first?.id })
+                    var newGroups: [[IndexedAsset]] = []
+                    for group in groups {
+                        guard let key = group.first?.id else { continue }
+                        if !existingKeys.contains(key) {
+                            newGroups.append(group)
+                        }
+                    }
+                    if !newGroups.isEmpty {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            self.duplicateGroups.append(contentsOf: newGroups)
+                        }
                     }
                 }
-                try Task.checkCancellation()
-            } catch is CancellationError {
-                isGeneratingHashes = false
-                isLoading = false
-                scanTask = nil
-                return
-            } catch {
-                CrashlyticsService.recordError(error, context: "duplicate_hash_generation")
-                print("[DuplicatesView] Hash generation error: \(error)")
-                if await appState.recoverDatabaseIfNeeded(for: error, context: "duplicatesHashGeneration") {
-                    isGeneratingHashes = false
-                    isLoading = false
-                    return
-                }
+                return groups
             }
-            isGeneratingHashes = false
-        }
-        
-        // Find duplicates using the selected algorithm
-        do {
-            let threshold = Int(appState.duplicateSimilarityThreshold)
-            let algorithm = appState.duplicateHashAlgorithm.rawValue
-            let timeWindowSeconds = appState.duplicateTimeWindowEnabled ? appState.duplicateTimeWindowSeconds : nil
-            scanProgressDetail = "Comparing photos..."
-            print("[DuplicatesView] Starting comparison with threshold=\(threshold), algorithm=\(algorithm)")
-            try Task.checkCancellation()
-            let newGroups = try await appState.database.fetchPotentialDuplicatesAsync(
-                similarityThreshold: threshold,
-                algorithm: algorithm,
-                timeWindowSeconds: timeWindowSeconds,
-                onProgress: { processed, total in
-                    if total > 0 {
-                        self.scanProgressDetail = "Comparing photos \(processed) of \(total)"
-                    } else {
-                        self.scanProgressDetail = "No eligible photos to compare"
+
+            func finish(groups: [[IndexedAsset]]) async {
+                await MainActor.run {
+                    // Smart merge: keep groups the user has interacted with (has
+                    // checkbox selections in) untouched so we don't add unseen
+                    // assets that immediately show "Will be deleted". Replace or
+                    // add only groups with no user selections.
+                    let interactedKeys = Set(
+                        self.duplicateGroups
+                            .filter { self.groupHasCheckedItem(group: $0) }
+                            .compactMap { $0.first?.id }
+                    )
+                    var merged: [[IndexedAsset]] = []
+                    var usedKeys = Set<Int64>()
+
+                    // First, preserve interacted groups in their current state
+                    for group in self.duplicateGroups {
+                        guard let key = group.first?.id, interactedKeys.contains(key) else { continue }
+                        merged.append(group)
+                        usedKeys.insert(key)
                     }
+
+                    // Then add/replace non-interacted groups from the final results
+                    for group in groups {
+                        guard let key = group.first?.id, !usedKeys.contains(key) else { continue }
+                        merged.append(group)
+                        usedKeys.insert(key)
+                    }
+
+                    self.duplicateGroups = merged
+                    appState.updateDuplicateCache(groups: groups)
+                    AnalyticsService.trackDuplicateScanCompleted(groupsFound: groups.count)
+                    self.isScanning = false
+                    self.hasCompletedInitialScan = true
+                    self.scanProgressDetail = ""
                 }
-            )
-            try Task.checkCancellation()
-            print("[DuplicatesView] Comparison complete, found \(newGroups.count) groups")
-            duplicateGroups = newGroups
-            appState.updateDuplicateCache(groups: newGroups)
-            checkedAssetIds = []
-            AnalyticsService.trackDuplicateScanCompleted(groupsFound: newGroups.count)
-        } catch is CancellationError {
-            print("[DuplicatesView] Comparison cancelled")
-        } catch {
-            CrashlyticsService.recordError(error, context: "duplicate_comparison")
-            print("[DuplicatesView] Comparison error: \(error)")
-            if await appState.recoverDatabaseIfNeeded(for: error, context: "duplicatesComparison") {
-                isLoading = false
-                return
             }
+
+            func abort() async {
+                await MainActor.run {
+                    self.isScanning = false
+                    self.hasCompletedInitialScan = true
+                    self.scanProgressDetail = ""
+                }
+            }
+
+            if needsHashGeneration {
+                appState.invalidateDuplicateCache()
+
+                let totalNeeding = (try? database.fetchAssetsWithoutAnyHash(limit: 100_000).count) ?? 0
+                var totalHashed = 0
+                let batchSize = 50
+
+                // Hash in batches, comparing after each so groups appear early
+                while !Task.isCancelled {
+                    let remaining = (try? database.fetchAssetsWithoutAnyHash(limit: 1)) ?? []
+                    if remaining.isEmpty { break }
+
+                    // Hash one batch
+                    do {
+                        try await indexingService.generateHashes(limit: batchSize) { processed, _ in
+                            let overall = totalHashed + processed
+                            DispatchQueue.main.async {
+                                self.scanProgressDetail = "Hashing photos \(overall) of \(totalNeeding)..."
+                            }
+                        }
+                        totalHashed = min(totalHashed + batchSize, totalNeeding)
+                    } catch is CancellationError {
+                        await abort()
+                        return
+                    } catch {
+                        CrashlyticsService.recordError(error, context: "duplicate_hash_generation")
+                        print("[DuplicatesView] Hash generation error: \(error)")
+                        await abort()
+                        return
+                    }
+
+                    if Task.isCancelled { await abort(); return }
+
+                    // Compare all hashed assets so far — groups appear after each batch
+                    DispatchQueue.main.async {
+                        self.scanProgressDetail = "Comparing photos..."
+                    }
+                    _ = await compareAndUpdateGroups()
+                }
+
+                if Task.isCancelled { await abort(); return }
+            }
+
+            // Final comparison (covers non-hash-generation path too)
+            DispatchQueue.main.async {
+                self.scanProgressDetail = "Comparing photos..."
+            }
+            let allGroups = await compareAndUpdateGroups()
+            print("[DuplicatesView] Scan complete, found \(allGroups.count) groups")
+            await finish(groups: allGroups)
         }
-        
-        let elapsed = ContinuousClock.now - startTime
-        if elapsed < minimumLoadingDisplay {
-            let remaining = minimumLoadingDisplay - elapsed
-            try? await Task.sleep(for: remaining)
-        }
-        
-        isLoading = false
-        scanProgressDetail = "Preparing scan..."
-        scanTask = nil
     }
 
     private func startScan(forceRescan: Bool = false) {
         scanTask?.cancel()
-        scanProgressDetail = "Starting scan..."
-        scanTask = Task {
-            await scan(forceRescan: forceRescan)
-        }
+        scanProgressDetail = ""
+        scanTask = nil
+        scan(forceRescan: forceRescan)
     }
 
     private func cancelScan() {
         scanTask?.cancel()
-    }
-}
-
-private struct DuplicateScanProgressView: View {
-    let detailText: String
-    let onCancel: () -> Void
-
-    var body: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-            Text("Scanning for duplicates...")
-                .font(.headline)
-            Text(detailText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Button("Cancel", role: .cancel, action: onCancel)
-                .buttonStyle(.bordered)
-        }
-        .padding()
-        .frame(maxWidth: .infinity)
-        .background(.thinMaterial, in: .rect(cornerRadius: 16))
-        .padding()
+        isScanning = false
+        hasCompletedInitialScan = true
+        scanProgressDetail = ""
     }
 }
 
