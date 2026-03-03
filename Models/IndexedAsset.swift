@@ -72,8 +72,8 @@ struct IndexedAsset: Codable, Identifiable, Hashable, Sendable {
     }
     
     var isScreenshot: Bool {
-        // PHAssetMediaSubtype.photoScreenshot = 2
-        (mediaSubtypes & 2) != 0
+        // PHAssetMediaSubtype.photoScreenshot = 4
+        (mediaSubtypes & 4) != 0
     }
     
     var isVideo: Bool {

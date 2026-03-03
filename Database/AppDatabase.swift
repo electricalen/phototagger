@@ -444,7 +444,7 @@ extension AppDatabase {
         try dbWriter.read { db in
             try IndexedAsset.fetchAll(db, sql: """
                 SELECT * FROM indexed_assets
-                WHERE (mediaSubtypes & 2) != 0
+                WHERE (mediaSubtypes & 4) != 0
                 ORDER BY creationDate DESC
                 """)
         }
@@ -1208,15 +1208,15 @@ extension AppDatabase {
             let totalTags = try Tag.fetchCount(db)
             
             // Media type breakdown
-            // Screenshots: using mediaSubtypes bit flag (PHAssetMediaSubtype.photoScreenshot = 2)
+            // Screenshots: using mediaSubtypes bit flag (PHAssetMediaSubtype.photoScreenshot = 4)
             let screenshotCount = try Int.fetchOne(db, sql: """
-                SELECT COUNT(*) FROM indexed_assets WHERE (mediaSubtypes & 2) != 0
+                SELECT COUNT(*) FROM indexed_assets WHERE (mediaSubtypes & 4) != 0
                 """) ?? 0
 
             // Photos: mediaType == 1 AND NOT screenshot
             let photoCount = try Int.fetchOne(db, sql: """
                 SELECT COUNT(*) FROM indexed_assets
-                WHERE mediaType = 1 AND (mediaSubtypes & 2) = 0
+                WHERE mediaType = 1 AND (mediaSubtypes & 4) = 0
                 """) ?? 0
             
             // Videos: mediaType == 2
