@@ -118,7 +118,7 @@
 		8794CB9E2F4384D800FB78D7 /* CaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureView.swift; sourceTree = "<group>"; };
 		8794CB9F2F43856500FB78D7 /* CLAUDE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CLAUDE.md; sourceTree = "<group>"; };
 		8794CBA12F43859B00FB78D7 /* Journal.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Journal.md; sourceTree = "<group>"; };
-		87BCC8812F437F830065F91E /* PhotoCrate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhotoCrate.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		87BCC8812F437F830065F91E /* PhotoShelf.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhotoShelf.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		87BCC8912F437FEF0065F91E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		87BCC8922F437FEF0065F91E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		87BCC8932F437FEF0065F91E /* PhototaggerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhototaggerApp.swift; sourceTree = "<group>"; };
@@ -312,7 +312,7 @@
 		87BCC8822F437F830065F91E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				87BCC8812F437F830065F91E /* PhotoCrate.app */,
+				87BCC8812F437F830065F91E /* PhotoShelf.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -320,9 +320,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		87BCC8802F437F830065F91E /* PhotoCrate */ = {
+		87BCC8802F437F830065F91E /* PhotoShelf */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 87BCC88C2F437F840065F91E /* Build configuration list for PBXNativeTarget "PhotoCrate" */;
+			buildConfigurationList = 87BCC88C2F437F840065F91E /* Build configuration list for PBXNativeTarget "PhotoShelf" */;
 			buildPhases = (
 				87BCC87D2F437F830065F91E /* Sources */,
 				87BCC87E2F437F830065F91E /* Frameworks */,
@@ -333,7 +333,7 @@
 			);
 			dependencies = (
 			);
-			name = PhotoCrate;
+			name = PhotoShelf;
 			packageProductDependencies = (
 				8794CBA42F4386A300FB78D7 /* GRDB */,
 				8757CB332F50B554009482C4 /* FirebaseAppDistribution-Beta */,
@@ -343,7 +343,7 @@
 				871841BB2F50C3970053A6B5 /* TelemetryDeck */,
 			);
 			productName = Phototagger;
-			productReference = 87BCC8812F437F830065F91E /* PhotoCrate.app */;
+			productReference = 87BCC8812F437F830065F91E /* PhotoShelf.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -361,7 +361,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 87BCC87C2F437F830065F91E /* Build configuration list for PBXProject "PhotoCrate" */;
+			buildConfigurationList = 87BCC87C2F437F830065F91E /* Build configuration list for PBXProject "PhotoShelf" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -380,7 +380,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				87BCC8802F437F830065F91E /* PhotoCrate */,
+				87BCC8802F437F830065F91E /* PhotoShelf */,
 			);
 		};
 /* End PBXProject section */
@@ -611,7 +611,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 6T7LQA6CCA;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -628,7 +628,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.opm.photoshelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -647,7 +647,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 6T7LQA6CCA;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -664,7 +664,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.opm.photoshelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -680,7 +680,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		87BCC87C2F437F830065F91E /* Build configuration list for PBXProject "PhotoCrate" */ = {
+		87BCC87C2F437F830065F91E /* Build configuration list for PBXProject "PhotoShelf" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				87BCC88A2F437F840065F91E /* Debug */,
@@ -689,7 +689,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		87BCC88C2F437F840065F91E /* Build configuration list for PBXNativeTarget "PhotoCrate" */ = {
+		87BCC88C2F437F840065F91E /* Build configuration list for PBXNativeTarget "PhotoShelf" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				87BCC88D2F437F840065F91E /* Debug */,
