@@ -284,9 +284,7 @@ private struct LargeVideoRow: View {
     }
     
     private func formatDuration(_ seconds: Double) -> String {
-        let minutes = Int(seconds) / 60
-        let secs = Int(seconds) % 60
-        return String(format: "%d:%02d", minutes, secs)
+        Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))
     }
     
     private func formatFileSize(_ bytes: Int64) -> String {

@@ -7,8 +7,6 @@
 
 import SwiftUI
 import FirebaseCore
-import FirebaseCrashlytics
-import TelemetryDeck
 
 @main
 struct PhototaggerApp: App {
@@ -17,7 +15,9 @@ struct PhototaggerApp: App {
     @State private var isInitializing = false
 
     init() {
-        FirebaseApp.configure()
+        if DiagnosticsConfiguration.isCrashReportingEnabled {
+            FirebaseApp.configure()
+        }
         AnalyticsService.initialize()
     }
 

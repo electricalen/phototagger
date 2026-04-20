@@ -364,7 +364,7 @@ struct DuplicatesView: View {
                     do {
                         try await indexingService.generateHashes(limit: batchSize) { processed, _ in
                             let overall = totalHashed + processed
-                            DispatchQueue.main.async {
+                            Task { @MainActor in
                                 self.scanProgressDetail = "Hashing photos \(overall) of \(totalNeeding)..."
                             }
                         }
@@ -382,7 +382,7 @@ struct DuplicatesView: View {
                     if Task.isCancelled { await abort(); return }
 
                     // Compare all hashed assets so far — groups appear after each batch
-                    DispatchQueue.main.async {
+                    await MainActor.run {
                         self.scanProgressDetail = "Comparing photos..."
                     }
                     _ = await compareAndUpdateGroups()
@@ -392,7 +392,7 @@ struct DuplicatesView: View {
             }
 
             // Final comparison (covers non-hash-generation path too)
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.scanProgressDetail = "Comparing photos..."
             }
             let allGroups = await compareAndUpdateGroups()

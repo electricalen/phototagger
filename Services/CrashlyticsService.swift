@@ -14,6 +14,10 @@ import FirebaseCrashlytics
 /// All methods are safe to call from any thread — Crashlytics handles
 /// its own synchronization internally.
 enum CrashlyticsService {
+    private static var isEnabled: Bool {
+        DiagnosticsConfiguration.isCrashReportingEnabled
+    }
+
 
     // MARK: - Screen Tracking
 
@@ -21,6 +25,7 @@ enum CrashlyticsService {
     /// breadcrumb trail so you can see exactly which screen was showing
     /// before a crash.
     static func logScreen(_ name: String) {
+        guard isEnabled else { return }
         let crashlytics = Crashlytics.crashlytics()
         crashlytics.log("screen:\(name)")
         crashlytics.setCustomValue(name, forKey: "last_screen")
@@ -32,6 +37,7 @@ enum CrashlyticsService {
     /// Parameters provide additional context that shows up in the
     /// breadcrumb trail.
     static func logAction(_ action: String, parameters: [String: String] = [:]) {
+        guard isEnabled else { return }
         var message = "action:\(action)"
         if !parameters.isEmpty {
             let extras = parameters.map { "\($0.key)=\($0.value)" }.joined(separator: ", ")
@@ -44,6 +50,7 @@ enum CrashlyticsService {
 
     /// Log a state change in the app (indexing started, sync completed, etc.).
     static func logState(_ state: String) {
+        guard isEnabled else { return }
         Crashlytics.crashlytics().log("state:\(state)")
     }
 
@@ -56,6 +63,7 @@ enum CrashlyticsService {
         context: String,
         extras: [String: Any] = [:]
     ) {
+        guard isEnabled else { return }
         var userInfo: [String: Any] = ["context": context]
         for (key, value) in extras {
             userInfo[key] = value
@@ -72,11 +80,13 @@ enum CrashlyticsService {
     /// Set a persistent custom key-value pair. These are included with
     /// every subsequent crash or non-fatal report until overwritten.
     static func setCustomValue(_ value: Any, forKey key: String) {
+        guard isEnabled else { return }
         Crashlytics.crashlytics().setCustomValue(value, forKey: key)
     }
 
     /// Convenience: set multiple custom key-value pairs at once.
     static func setCustomValues(_ values: [String: Any]) {
+        guard isEnabled else { return }
         let crashlytics = Crashlytics.crashlytics()
         for (key, value) in values {
             crashlytics.setCustomValue(value, forKey: key)
@@ -88,6 +98,7 @@ enum CrashlyticsService {
     /// Set the Crashlytics user identifier so crash reports can be
     /// correlated with a specific device / install.
     static func setUserId(_ id: String) {
+        guard isEnabled else { return }
         Crashlytics.crashlytics().setUserID(id)
     }
 

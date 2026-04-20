@@ -390,7 +390,7 @@ struct PhotoDetailView: View {
 
         let identifier = asset.localIdentifier
         deleteAssetFromPhotoLibrary(identifier: identifier) { success, error in
-            DispatchQueue.main.async {
+            Task { @MainActor in
                 if success {
                     dismiss()
                 } else if let error {
@@ -412,9 +412,7 @@ struct PhotoDetailView: View {
     }
     
     private func formatDuration(_ seconds: Double) -> String {
-        let minutes = Int(seconds) / 60
-        let secs = Int(seconds) % 60
-        return String(format: "%d:%02d", minutes, secs)
+        Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))
     }
     
     private func formatFileSize(_ bytes: Int64) -> String {

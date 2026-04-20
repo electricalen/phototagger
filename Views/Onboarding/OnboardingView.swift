@@ -91,7 +91,7 @@ private struct WelcomePage: View {
                 .symbolEffect(.pulse)
             
             VStack(spacing: 16) {
-                Text("Welcome to PhotoCrate")
+                Text("Welcome to Phototagger")
                     .font(.largeTitle)
                     .fontWeight(.bold)
                     .minimumScaleFactor(0.7)

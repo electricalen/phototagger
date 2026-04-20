@@ -96,13 +96,13 @@ private struct PrivacyPolicyView: View {
                     Text("Your Privacy Matters")
                         .font(.headline)
                     
-                    Text("Phototagger is designed with your privacy in mind. All of your data stays on your device.")
+                    Text("Phototagger is designed around a local-first model. Your tags, search metadata, and cleanup state stay on your device by default.")
                     
                     Text("Data Collection")
                         .font(.headline)
                         .padding(.top, 8)
                     
-                    Text("• We do not collect any personal information\n• Your photos and tags are stored locally on your device\n• No data is sent to external servers\n• We do not use any analytics or tracking services")
+                    Text("• Analytics and crash reporting are disabled unless you add your own local service configuration\n• Your photos and tags stay on your device\n• If you add your own Firebase or TelemetryDeck configuration locally, those services may receive crash or anonymous product telemetry data that you explicitly enable")
                     
                     Text("Photo Library Access")
                         .font(.headline)
@@ -149,7 +149,7 @@ private struct TermsOfUseView: View {
                         .font(.headline)
                         .padding(.top, 8)
                     
-                    Text("Phototagger is provided for personal, non-commercial use. You may use the app to organize and tag your personal photo library.")
+                    Text("Phototagger is provided as-is. You may use the app to organize and tag your personal photo library.")
                     
                     Text("Disclaimer")
                         .font(.headline)

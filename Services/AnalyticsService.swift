@@ -16,6 +16,10 @@ protocol AnalyticsProvider: Sendable {
     func track(_ event: String, parameters: [String: String])
 }
 
+struct NoOpAnalyticsProvider: AnalyticsProvider {
+    func track(_ event: String, parameters: [String: String]) {}
+}
+
 // MARK: - TelemetryDeck Provider
 
 struct TelemetryDeckProvider: AnalyticsProvider {
@@ -33,18 +37,23 @@ struct TelemetryDeckProvider: AnalyticsProvider {
 /// `AnalyticsService.provider` before (or instead of) calling `initialize()`.
 enum AnalyticsService {
 
-    /// The active analytics backend. Defaults to TelemetryDeck.
-    /// Replace this with another `AnalyticsProvider` to change backends.
-    /// Set once at startup before any tracking calls; safe for concurrent reads thereafter.
-    nonisolated(unsafe) static var provider: AnalyticsProvider = TelemetryDeckProvider()
+    /// The active analytics backend. Defaults to a no-op implementation until
+    /// a valid diagnostics configuration is present in the app bundle.
+    nonisolated(unsafe) static var provider: AnalyticsProvider = NoOpAnalyticsProvider()
 
     // MARK: - Configuration
 
     /// One-time TelemetryDeck SDK setup. Call from the app entry point.
     /// If you switch to a different provider you can replace or skip this call.
     static func initialize() {
-        let config = TelemetryDeck.Config(appID: "C8DC6294-8450-4F6D-8D97-BFFD477DCD33")
+        guard let appID = DiagnosticsConfiguration.telemetryDeckAppID else {
+            provider = NoOpAnalyticsProvider()
+            return
+        }
+
+        let config = TelemetryDeck.Config(appID: appID)
         TelemetryDeck.initialize(config: config)
+        provider = TelemetryDeckProvider()
     }
 
     // MARK: - App Lifecycle
