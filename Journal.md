@@ -377,5 +377,11 @@ Silent failure paths are like loose floorboards: you don't notice until someone 
 
 ---
 
-*Last updated: February 26, 2026*
+### Public Portfolio Hardening (Apr 20, 2026)
+
+This was less about product code and more about repo credibility. The app itself had real substance, but the repository looked like it had been yanked straight out of a private worktree: no README, checked-in Firebase config, a few leftover PhotoCrate strings, and diagnostics that assumed a personal setup.
+
+So we treated the repository like part of the product. Crash reporting and analytics now only turn on when local config exists, the public repo ships with a safe example plist instead of a real one, and the new README explains the app like a serious portfolio piece rather than a folder of source files.
+
+*Last updated: April 20, 2026*
 *Written by Claude + Human collaboration*

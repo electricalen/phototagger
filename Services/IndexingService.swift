@@ -389,7 +389,9 @@ final class IndexingService {
         }
         
         // Return as 16-character hex string (64 bits = 16 hex digits)
-        return String(format: "%016llx", hash)
+        let hex = String(hash, radix: 16)
+        let padding = String(repeating: "0", count: max(0, 16 - hex.count))
+        return padding + hex
     }
     
     /// Apply 2D Discrete Cosine Transform to a matrix

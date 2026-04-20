@@ -52,3 +52,11 @@ Package.resolved
 
 ## Xcode local build
 *.xcscmblueprint
+
+## Local service configuration
+GoogleService-Info.plist
+GoogleService-Info.plist.*
+!GoogleService-Info.plist.example
+
+## Local archive assets
+AppIcons.zip

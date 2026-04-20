@@ -14,6 +14,7 @@
 		8757CB362F50B554009482C4 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8757CB352F50B554009482C4 /* FirebaseCore */; };
 		8757CB382F50B554009482C4 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 8757CB372F50B554009482C4 /* FirebaseCrashlytics */; };
 		8757CB3B2F50C000009482C4 /* CrashlyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8757CB3A2F50C000009482C4 /* CrashlyticsService.swift */; };
+		8757CB3E2F50C000009482C5 /* DiagnosticsConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8757CB3D2F50C000009482C5 /* DiagnosticsConfiguration.swift */; };
 		875B6D872F508B0000E8425B /* SkippedAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D862F508AFF00E8425B /* SkippedAsset.swift */; };
 		875B6D892F508DB000E8425B /* LibraryStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D882F508DB000E8425B /* LibraryStatistics.swift */; };
 		875B6D8B2F509C3C00E8425B /* PhotoPermissionAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875B6D8A2F509C3C00E8425B /* PhotoPermissionAlert.swift */; };
@@ -66,12 +67,12 @@
 		87BCC8962F437FEF0065F91E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8912F437FEF0065F91E /* Assets.xcassets */; };
 		87BCC8982F4380090065F91E /* Agents.md in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8972F4380090065F91E /* Agents.md */; };
 		87BCC89A2F43809C0065F91E /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = 87BCC8992F43809C0065F91E /* .gitignore */; };
-		87FD3E012F50BED2003A282F /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 87FD3E002F50BED2003A282F /* GoogleService-Info.plist */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		871841BE2F50C4000053A6B5 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
 		8757CB3A2F50C000009482C4 /* CrashlyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashlyticsService.swift; sourceTree = "<group>"; };
+		8757CB3D2F50C000009482C5 /* DiagnosticsConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsConfiguration.swift; sourceTree = "<group>"; };
 		875B6D862F508AFF00E8425B /* SkippedAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkippedAsset.swift; sourceTree = "<group>"; };
 		875B6D882F508DB000E8425B /* LibraryStatistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStatistics.swift; sourceTree = "<group>"; };
 		875B6D8A2F509C3C00E8425B /* PhotoPermissionAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPermissionAlert.swift; sourceTree = "<group>"; };
@@ -118,13 +119,12 @@
 		8794CB9E2F4384D800FB78D7 /* CaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureView.swift; sourceTree = "<group>"; };
 		8794CB9F2F43856500FB78D7 /* CLAUDE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CLAUDE.md; sourceTree = "<group>"; };
 		8794CBA12F43859B00FB78D7 /* Journal.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Journal.md; sourceTree = "<group>"; };
-		87BCC8812F437F830065F91E /* PhotoShelf.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhotoShelf.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		87BCC8812F437F830065F91E /* Phototagger.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Phototagger.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		87BCC8912F437FEF0065F91E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		87BCC8922F437FEF0065F91E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		87BCC8932F437FEF0065F91E /* PhototaggerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhototaggerApp.swift; sourceTree = "<group>"; };
 		87BCC8972F4380090065F91E /* Agents.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Agents.md; sourceTree = "<group>"; };
 		87BCC8992F43809C0065F91E /* .gitignore */ = {isa = PBXFileReference; lastKnownFileType = text; path = .gitignore; sourceTree = "<group>"; };
-		87FD3E002F50BED2003A282F /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -204,6 +204,7 @@
 				8794CB952F43835200FB78D7 /* AppState.swift */,
 				8757CB3A2F50C000009482C4 /* CrashlyticsService.swift */,
 				871841BE2F50C4000053A6B5 /* AnalyticsService.swift */,
+				8757CB3D2F50C000009482C5 /* DiagnosticsConfiguration.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -293,7 +294,6 @@
 		87BCC8782F437F830065F91E = {
 			isa = PBXGroup;
 			children = (
-				87FD3E002F50BED2003A282F /* GoogleService-Info.plist */,
 				87BCC8822F437F830065F91E /* Products */,
 				87BCC8972F4380090065F91E /* Agents.md */,
 				87BCC8912F437FEF0065F91E /* Assets.xcassets */,
@@ -312,7 +312,7 @@
 		87BCC8822F437F830065F91E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				87BCC8812F437F830065F91E /* PhotoShelf.app */,
+				87BCC8812F437F830065F91E /* Phototagger.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -343,7 +343,7 @@
 				871841BB2F50C3970053A6B5 /* TelemetryDeck */,
 			);
 			productName = Phototagger;
-			productReference = 87BCC8812F437F830065F91E /* PhotoShelf.app */;
+			productReference = 87BCC8812F437F830065F91E /* Phototagger.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -395,7 +395,6 @@
 				87BCC89A2F43809C0065F91E /* .gitignore in Resources */,
 				8794CBA02F43856500FB78D7 /* CLAUDE.md in Resources */,
 				87BCC8962F437FEF0065F91E /* Assets.xcassets in Resources */,
-				87FD3E012F50BED2003A282F /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -413,7 +412,6 @@
 				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}",
 				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}",
 				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
 				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
 			);
 			name = "Upload dSYMs to Crashlytics";
@@ -423,7 +421,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\n";
+			shellScript = "if [ -f \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist\" ]; then\n  \"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\nelse\n  echo \"Skipping Crashlytics dSYM upload: no GoogleService-Info.plist bundled.\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -479,6 +477,7 @@
 				878AD7422F44CD95007B1C90 /* FilterSheet.swift in Sources */,
 				87BCC8952F437FEF0065F91E /* PhototaggerApp.swift in Sources */,
 				8757CB3B2F50C000009482C4 /* CrashlyticsService.swift in Sources */,
+				8757CB3E2F50C000009482C5 /* DiagnosticsConfiguration.swift in Sources */,
 				871841BD2F50C4000053A6B5 /* AnalyticsService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -616,8 +615,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = PhotoShelf;
-				INFOPLIST_KEY_NSCameraUsageDescription = "PhotoCrate uses the camera to capture photos that you can immediately tag.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PhotoCrate needs access to your photos to help you organize and tag them.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Phototagger uses the camera to capture photos that you can immediately tag.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Phototagger needs access to your photos to help you organize and tag them.";
+				INFOPLIST_KEY_TELEMETRYDECK_APP_ID = "";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -630,7 +630,7 @@
 				);
 				MARKETING_VERSION = 0.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.opm.photoshelf;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Phototagger;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -652,8 +652,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = PhotoShelf;
-				INFOPLIST_KEY_NSCameraUsageDescription = "PhotoCrate uses the camera to capture photos that you can immediately tag.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PhotoCrate needs access to your photos to help you organize and tag them.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Phototagger uses the camera to capture photos that you can immediately tag.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Phototagger needs access to your photos to help you organize and tag them.";
+				INFOPLIST_KEY_TELEMETRYDECK_APP_ID = "";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -666,7 +667,7 @@
 				);
 				MARKETING_VERSION = 0.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.opm.photoshelf;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Phototagger;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;

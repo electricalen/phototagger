@@ -58,6 +58,8 @@ Phototagger/
 2. **Add Privacy Descriptions**: In your target's Info tab or Info.plist:
    - `NSPhotoLibraryUsageDescription`: "Phototagger needs access to your photos to help you organize and tag them."
    - `NSCameraUsageDescription`: "Phototagger uses the camera to capture photos that you can immediately tag."
+   - Optional: set `TELEMETRYDECK_APP_ID` in build settings to enable analytics in local builds
+   - Optional: add your own `GoogleService-Info.plist` to enable Crashlytics locally
 
 3. **Add Files to Build Phase**: Ensure all Swift files in Models/, Database/, Services/, and Views/ are added to the "Compile Sources" build phase.
 
@@ -67,8 +69,8 @@ Phototagger/
 - On first run, complete the onboarding flow to grant photo library access
 
 ### Building from Command Line
-- **Scheme name**: `PhotoCrate` (not Phototagger)
-- **Build command**: `xcodebuild -scheme PhotoCrate -destination 'generic/platform=iOS Simulator' build`
+- **Scheme name**: `PhotoShelf`
+- **Build command**: `xcodebuild -project PhotoShelf.xcodeproj -scheme PhotoShelf -destination 'generic/platform=iOS Simulator' build`
 - To see only errors: append `2>&1 | grep -E "error:|Build (Succeeded|FAILED)"`
 
 ## Quirks and Gotchas
